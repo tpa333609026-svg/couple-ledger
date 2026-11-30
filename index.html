@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="夫妻記帳本" />
-  <title>夫妻共用記帳本</title>
+  <meta name="apple-mobile-web-app-title" content="錢ㄗ出去了" />
+  <title>錢ㄗ出去了</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body {
@@ -27,7 +27,7 @@
   <!-- 頂部列 -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 flex items-center justify-between">
     <div>
-      <h1 class="text-lg font-bold text-slate-900">夫妻共用記帳本</h1>
+      <h1 class="text-lg font-bold text-slate-900">錢ㄗ出去了</h1>
       <p id="syncStatusText" class="text-xs text-slate-500">本機儲存模式</p>
     </div>
     <div class="flex items-center gap-2">
@@ -51,13 +51,13 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-500 mb-1">付款人</label>
-            <div id="memberSelector" class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl"></div>
+            <div id="memberSelector" class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl"></div>
           </div>
         </div>
 
         <div>
           <label class="block text-xs font-medium text-slate-500 mb-1.5">支出分類</label>
-          <div id="categoryGrid" class="grid grid-cols-4 sm:grid-cols-6 gap-2"></div>
+          <div id="categoryGrid" class="grid grid-cols-4 sm:grid-cols-8 gap-2"></div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -135,18 +135,14 @@
       <!-- 成員稱呼 -->
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
         <h2 class="text-sm font-bold text-slate-800">成員稱呼設定</h2>
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="text-xs text-slate-500">成員 1</label>
+            <label class="text-xs text-blue-600 font-medium">成員 1（藍色）</label>
             <input id="nameM1" type="text" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm" />
           </div>
           <div>
-            <label class="text-xs text-slate-500">成員 2</label>
+            <label class="text-xs text-pink-600 font-medium">成員 2（粉色）</label>
             <input id="nameM2" type="text" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm" />
-          </div>
-          <div>
-            <label class="text-xs text-slate-500">共同帳戶</label>
-            <input id="nameM3" type="text" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm" />
           </div>
         </div>
         <button onclick="saveMemberNames()" class="bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-lg">儲存稱呼</button>
@@ -155,7 +151,7 @@
       <!-- Google 試算表雲端同步 -->
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
         <h2 class="text-sm font-bold text-slate-800">夫妻雲端同步（Google Apps Script 網址）</h2>
-        <p class="text-xs text-slate-500">若要跟太太兩支手機即時同步，請貼上部署好的 Google Apps Script 網址；留空則僅儲存在目前手機。</p>
+        <p class="text-xs text-slate-500">若要兩支手機即時同步，請貼上部署好的 Google Apps Script 網址；留空則僅儲存在目前手機。</p>
         <input id="inputGasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"
           class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs" />
         <div class="flex gap-2">
@@ -228,17 +224,54 @@
   <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg"></div>
 
 <script>
-  const CATEGORIES = ["三餐", "其他食物", "快樂", "娛樂", "車錢", "日用品", "儲值", "醫藥費", "房租", "帳單", "其他"];
+  const CATEGORIES = [
+    "三餐", "其他食物", "快樂", "娛樂",
+    "車錢", "加油", "日用品", "儲值",
+    "醫藥費", "房貸", "信貸", "保險",
+    "電費", "水費", "瓦斯費", "其他"
+  ];
   const STORAGE_KEY = "couple_ledger_records_v1";
-  const SETTINGS_KEY = "couple_ledger_settings_v1";
+  const SETTINGS_KEY = "couple_ledger_settings_v2";
+  const OLD_SETTINGS_KEY = "couple_ledger_settings_v1";
 
   let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-  let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{"members":["老公","老婆","共同"],"gasUrl":""}');
+  let savedSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+  if (!savedSettings) {
+    const oldSettings = JSON.parse(localStorage.getItem(OLD_SETTINGS_KEY) || "null");
+    savedSettings = {
+      members: ["ㄓ", "ㄗ"],
+      gasUrl: oldSettings && oldSettings.gasUrl ? oldSettings.gasUrl : ""
+    };
+  }
+  let settings = savedSettings;
+  if (!Array.isArray(settings.members) || settings.members.length !== 2) {
+    settings.members = ["ㄓ", "ㄗ"];
+  }
 
   let selectedCategory = CATEGORIES[0];
   let selectedMemberIdx = 0;
   let tableFilterMember = "ALL";
-  let currentMonth = new Date().toISOString().slice(0, 7);
+
+  function getLocalDateStr(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  let currentMonth = getLocalDateStr().slice(0, 7);
+
+  function normalizeCategory(cat) {
+    if (CATEGORIES.includes(cat)) return cat;
+    if (cat === "房租") return "房貸";
+    return "其他";
+  }
+
+  function getMemberBadgeClass(memberName) {
+    if (memberName === settings.members[0]) return "bg-blue-50 text-blue-600";
+    if (memberName === settings.members[1]) return "bg-pink-50 text-pink-600";
+    return "bg-slate-100 text-slate-600";
+  }
 
   // 工具函式
   function escapeHTML(str) {
@@ -269,7 +302,7 @@
 
   // 初始化
   function init() {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateStr();
     document.getElementById("inputDate").value = today;
     document.getElementById("globalMonthPicker").value = currentMonth;
     document.getElementById("globalMonthPicker").addEventListener("change", (e) => {
@@ -290,9 +323,9 @@
 
     document.getElementById("nameM1").value = settings.members[0];
     document.getElementById("nameM2").value = settings.members[1];
-    document.getElementById("nameM3").value = settings.members[2];
     document.getElementById("inputGasUrl").value = settings.gasUrl || "";
 
+    saveLocal();
     updateSyncUI();
     renderAll();
     if (settings.gasUrl) syncFromCloud(true);
@@ -333,12 +366,19 @@
 
   function renderMemberSelector() {
     const container = document.getElementById("memberSelector");
-    container.innerHTML = settings.members.map((m, idx) => `
-      <button type="button" onclick="selectedMemberIdx=${idx}; renderMemberSelector()"
-        class="py-1.5 text-xs rounded-lg font-bold transition ${selectedMemberIdx === idx ? 'bg-white text-pink-600 shadow-sm' : 'text-slate-500'}">
-        ${escapeHTML(m)}
-      </button>
-    `).join("");
+    if (selectedMemberIdx >= settings.members.length) selectedMemberIdx = 0;
+    container.innerHTML = settings.members.map((m, idx) => {
+      const isSelected = selectedMemberIdx === idx;
+      const activeClass = idx === 0
+        ? "bg-blue-500 text-white shadow-sm"
+        : "bg-pink-500 text-white shadow-sm";
+      return `
+        <button type="button" onclick="selectedMemberIdx=${idx}; renderMemberSelector()"
+          class="py-1.5 text-xs rounded-lg font-bold transition ${isSelected ? activeClass : 'text-slate-500 hover:text-slate-700'}">
+          ${escapeHTML(m)}
+        </button>
+      `;
+    }).join("");
   }
 
   function renderCategoryGrid() {
@@ -415,8 +455,8 @@
       <div class="py-2.5 flex items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <span class="text-xs font-bold bg-pink-50 text-pink-600 px-2 py-0.5 rounded-md">${escapeHTML(r.category)}</span>
-            <span class="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">${escapeHTML(r.member)}</span>
+            <span class="text-xs font-bold bg-pink-50 text-pink-600 px-2 py-0.5 rounded-md">${escapeHTML(normalizeCategory(r.category))}</span>
+            <span class="text-xs font-bold px-1.5 py-0.5 rounded ${getMemberBadgeClass(r.member)}">${escapeHTML(r.member)}</span>
             <span class="text-xs text-slate-400">${r.date.slice(5)}</span>
           </div>
           ${r.note ? `<p class="text-xs text-slate-500 mt-1 truncate">${escapeHTML(r.note)}</p>` : ""}
@@ -429,15 +469,28 @@
     `).join("");
   }
 
+  function setTableFilter(opt) {
+    tableFilterMember = opt;
+    renderLedgerTable();
+  }
+
   function renderLedgerTable() {
     const filterEl = document.getElementById("tableMemberFilter");
     const filterOptions = ["ALL", ...settings.members];
-    filterEl.innerHTML = filterOptions.map(opt => `
-      <button onclick="tableFilterMember='${opt}'; renderLedgerTable()"
-        class="px-2.5 py-1 text-xs font-bold rounded-lg transition ${tableFilterMember === opt ? 'bg-pink-500 text-white' : 'bg-slate-100 text-slate-600'}">
-        ${opt === "ALL" ? "全部" : escapeHTML(opt)}
-      </button>
-    `).join("");
+    if (!filterOptions.includes(tableFilterMember)) tableFilterMember = "ALL";
+
+    filterEl.innerHTML = filterOptions.map((opt, idx) => {
+      const isSelected = tableFilterMember === opt;
+      let activeClass = "bg-slate-800 text-white";
+      if (idx === 1) activeClass = "bg-blue-500 text-white";
+      if (idx === 2) activeClass = "bg-pink-500 text-white";
+      return `
+        <button onclick="setTableFilter(${JSON.stringify(opt).replace(/"/g, '&quot;')})"
+          class="px-2.5 py-1 text-xs font-bold rounded-lg transition ${isSelected ? activeClass : 'bg-slate-100 text-slate-600'}">
+          ${opt === "ALL" ? "全部" : escapeHTML(opt)}
+        </button>
+      `;
+    }).join("");
 
     const [y, m] = currentMonth.split("-").map(Number);
     const daysInMonth = new Date(y, m, 0).getDate();
@@ -450,9 +503,10 @@
 
     monthRecs.forEach(r => {
       const day = Number(r.date.slice(8, 10));
+      const cat = normalizeCategory(r.category);
       if (!dayMap[day]) dayMap[day] = {};
-      dayMap[day][r.category] = (dayMap[day][r.category] || 0) + r.amount;
-      catTotals[r.category] = (catTotals[r.category] || 0) + r.amount;
+      dayMap[day][cat] = (dayMap[day][cat] || 0) + r.amount;
+      catTotals[cat] = (catTotals[cat] || 0) + r.amount;
       grandTotal += r.amount;
     });
 
@@ -503,7 +557,7 @@
   function openCellModal(dateStr, category) {
     const items = records.filter(r =>
       r.date === dateStr &&
-      r.category === category &&
+      normalizeCategory(r.category) === category &&
       (tableFilterMember === "ALL" || r.member === tableFilterMember)
     );
     document.getElementById("modalTitle").textContent = `${dateStr} · ${category}`;
@@ -513,7 +567,7 @@
       : items.map(r => `
         <div class="py-2.5 flex items-center justify-between">
           <div>
-            <span class="text-xs bg-slate-100 px-1.5 py-0.5 rounded font-medium">${escapeHTML(r.member)}</span>
+            <span class="text-xs px-1.5 py-0.5 rounded font-bold ${getMemberBadgeClass(r.member)}">${escapeHTML(r.member)}</span>
             <span class="text-xs text-slate-500 ml-1">${escapeHTML(r.note || "無備註")}</span>
           </div>
           <div class="flex items-center gap-2">
@@ -551,13 +605,16 @@
     monthRecs.forEach(r => mTotals[r.member] = (mTotals[r.member] || 0) + r.amount);
     document.getElementById("memberStatsContainer").innerHTML = Object.entries(mTotals).map(([name, val]) => {
       const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+      const barColor = name === settings.members[0]
+        ? "bg-blue-500"
+        : (name === settings.members[1] ? "bg-pink-500" : "bg-slate-400");
       return `<div>
         <div class="flex justify-between text-xs mb-1">
           <span class="font-bold text-slate-700">${escapeHTML(name)}</span>
           <span class="text-slate-600">$${val.toLocaleString()} (${pct}%)</span>
         </div>
         <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
-          <div class="bg-pink-500 h-2.5 rounded-full" style="width:${pct}%"></div>
+          <div class="${barColor} h-2.5 rounded-full" style="width:${pct}%"></div>
         </div>
       </div>`;
     }).join("");
@@ -565,7 +622,7 @@
     // 分類統計
     const cTotals = CATEGORIES.map(c => ({
       name: c,
-      val: monthRecs.filter(r => r.category === c).reduce((s, r) => s + r.amount, 0)
+      val: monthRecs.filter(r => normalizeCategory(r.category) === c).reduce((s, r) => s + r.amount, 0)
     })).sort((a, b) => b.val - a.val);
 
     document.getElementById("categoryStatsContainer").innerHTML = cTotals.map(item => {
@@ -585,9 +642,8 @@
   // 設定與匯出
   function saveMemberNames() {
     settings.members = [
-      document.getElementById("nameM1").value.trim() || "老公",
-      document.getElementById("nameM2").value.trim() || "老婆",
-      document.getElementById("nameM3").value.trim() || "共同"
+      document.getElementById("nameM1").value.trim() || "ㄓ",
+      document.getElementById("nameM2").value.trim() || "ㄗ"
     ];
     saveLocal();
     renderAll();
@@ -649,9 +705,10 @@
 
     monthRecs.forEach(r => {
       const day = Number(r.date.slice(8, 10));
+      const cat = normalizeCategory(r.category);
       if (!dayMap[day]) dayMap[day] = {};
-      dayMap[day][r.category] = (dayMap[day][r.category] || 0) + r.amount;
-      catTotals[r.category] += r.amount;
+      dayMap[day][cat] = (dayMap[day][cat] || 0) + r.amount;
+      catTotals[cat] += r.amount;
       grandTotal += r.amount;
     });
 
@@ -675,7 +732,7 @@
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `夫妻記帳表_${currentMonth}.csv`;
+    a.download = `錢ㄗ出去了_${currentMonth}.csv`;
     a.click();
     showToast("已匯出 Excel (CSV)");
   }
@@ -684,7 +741,7 @@
     const blob = new Blob([JSON.stringify(records, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `couple_ledger_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `couple_ledger_backup_${getLocalDateStr()}.json`;
     a.click();
   }
 
@@ -718,7 +775,7 @@
     const year = new Date().getFullYear();
     const ym = `${year}-01`;
     const sample = [
-      [1,"三餐",70],[1,"日用品",500],[2,"三餐",190],[2,"車錢",701],[4,"車錢",557],[4,"帳單",1757],
+      [1,"三餐",70],[1,"日用品",500],[2,"三餐",190],[2,"車錢",701],[4,"車錢",557],[4,"電費",1757],
       [5,"三餐",340],[5,"車錢",114],[6,"三餐",535],[7,"三餐",510],[8,"三餐",515],[8,"醫藥費",1100],[8,"其他",110],
       [9,"三餐",595],[10,"三餐",155],[11,"三餐",559],[11,"其他",3364],[12,"三餐",365],[13,"三餐",420],
       [14,"其他",3538],[15,"三餐",410],[15,"車錢",114],[15,"醫藥費",1500],[16,"三餐",190],[16,"車錢",700],
@@ -734,7 +791,7 @@
         date: `${ym}-${String(d).padStart(2, "0")}`,
         category: cat,
         amount: amt,
-        member: idx % 3 === 0 ? settings.members[0] : (idx % 3 === 1 ? settings.members[1] : settings.members[2]),
+        member: idx % 2 === 0 ? settings.members[0] : settings.members[1],
         note: "1月範例資料"
       });
     });
