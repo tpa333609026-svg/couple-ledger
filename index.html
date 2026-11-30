@@ -14,6 +14,7 @@
       background-color: #f8fafc;
       padding-bottom: calc(76px + env(safe-area-inset-bottom));
       -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.2s ease;
     }
     .table-scroll::-webkit-scrollbar { height: 6px; }
     .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
@@ -69,7 +70,7 @@
 
         <div>
           <label id="categoryLabel" class="block text-xs font-medium text-slate-500 mb-1.5">支出分類</label>
-          <div id="categoryGrid" class="grid grid-cols-4 sm:grid-cols-8 gap-2"></div>
+          <div id="categoryGrid" class="grid grid-cols-4 sm:grid-cols-7 gap-2"></div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -257,7 +258,7 @@
             <input id="nameM1" type="text" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm" />
           </div>
           <div>
-            <label class="text-xs text-pink-600 font-medium">成員 2（粉色）</label>
+            <label class="text-xs text-[#B85A76] font-medium">成員 2（淺粉色）</label>
             <input id="nameM2" type="text" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm" />
           </div>
         </div>
@@ -342,13 +343,14 @@
 <script>
   const EXPENSE_CATEGORIES = [
     "三餐", "其他食物", "快樂", "娛樂",
-    "車錢", "加油", "日用品", "儲值",
-    "醫藥費", "房貸", "信貸", "保險",
-    "電費", "水費", "瓦斯費", "其他"
+    "交通費", "修車", "日用品", "美容美髮",
+    "儲值", "醫藥費", "房貸", "信貸",
+    "保險", "稅", "電費", "水費",
+    "瓦斯費", "電話費", "網路費", "訂閱費用",
+    "其他"
   ];
   const INCOME_CATEGORIES = [
-    "薪資", "獎金", "加班費", "兼職",
-    "投資獲利", "回饋/退稅", "紅包/禮金", "其他收入"
+    "薪資", "兼職", "紅包/禮金", "其他收入"
   ];
 
   const STORAGE_KEY = "couple_ledger_records_v1";
@@ -397,6 +399,7 @@
     }
     if (EXPENSE_CATEGORIES.includes(cat)) return cat;
     if (cat === "房租") return "房貸";
+    if (cat === "車錢" || cat === "加油") return "交通費";
     return "其他";
   }
 
@@ -409,21 +412,25 @@
   function getMemberTheme() {
     const isBlue = selectedMemberIdx === 0;
     return isBlue ? {
+      pageBg: "#f8fafc",
       bg: "bg-blue-500",
       bgHover: "hover:bg-blue-600",
+      onBgText: "text-white",
       bgLight: "bg-blue-50",
       text: "text-blue-600",
       border: "border-blue-500",
       borderLight: "border-blue-200",
       ring: "focus:ring-blue-400"
     } : {
-      bg: "bg-pink-500",
-      bgHover: "hover:bg-pink-600",
-      bgLight: "bg-pink-50",
-      text: "text-pink-600",
-      border: "border-pink-500",
-      borderLight: "border-pink-200",
-      ring: "focus:ring-pink-400"
+      pageBg: "#fff8fa",
+      bg: "bg-[#F9C6D4]",
+      bgHover: "hover:bg-[#F4B2C5]",
+      onBgText: "text-[#7A2E46]",
+      bgLight: "bg-[#FFF0F5]",
+      text: "text-[#B85A76]",
+      border: "border-[#F0AEC0]",
+      borderLight: "border-[#F5CDD8]",
+      ring: "focus:ring-[#F4B2C5]"
     };
   }
 
@@ -432,6 +439,7 @@
       return {
         bg: "bg-emerald-500",
         bgHover: "hover:bg-emerald-600",
+        onBgText: "text-white",
         bgLight: "bg-emerald-50",
         text: "text-emerald-600",
         border: "border-emerald-500",
@@ -446,11 +454,13 @@
     const mt = getMemberTheme();
     const ft = getActiveFormTheme();
 
+    document.body.style.backgroundColor = mt.pageBg;
+
     const btnTypeExp = document.getElementById("btnTypeExpense");
     const btnTypeInc = document.getElementById("btnTypeIncome");
     if (btnTypeExp && btnTypeInc) {
       btnTypeExp.className = entryType === "expense"
-        ? `py-2 text-sm font-bold rounded-lg transition ${mt.bg} text-white shadow-sm`
+        ? `py-2 text-sm font-bold rounded-lg transition ${mt.bg} ${mt.onBgText} shadow-sm`
         : "py-2 text-sm font-bold rounded-lg transition text-slate-500 hover:text-slate-700";
       btnTypeInc.className = entryType === "income"
         ? "py-2 text-sm font-bold rounded-lg transition bg-emerald-500 text-white shadow-sm"
@@ -465,7 +475,7 @@
 
     const inputNote = document.getElementById("inputNote");
     if (inputNote) {
-      inputNote.placeholder = entryType === "income" ? "例如：本薪、年終、股息入帳" : "例如：全聯採買、加油、晚餐";
+      inputNote.placeholder = entryType === "income" ? "例如：本薪、兼職費、紅包入帳" : "例如：全聯採買、交通、晚餐";
       inputNote.className = `w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${ft.ring} transition`;
     }
 
@@ -482,7 +492,7 @@
     const btnAdd = document.getElementById("btnAddRecord");
     if (btnAdd) {
       btnAdd.textContent = entryType === "income" ? "記一筆收入" : "記一筆支出";
-      btnAdd.className = `w-full ${ft.bg} ${ft.bgHover} active:scale-[0.99] text-white font-bold py-3 rounded-xl shadow-sm transition`;
+      btnAdd.className = `w-full ${ft.bg} ${ft.bgHover} active:scale-[0.99] ${ft.onBgText} font-bold py-3 rounded-xl shadow-sm transition`;
     }
 
     const btnManualSync = document.getElementById("btnManualSync");
@@ -493,12 +503,12 @@
 
     const btnSaveGas = document.getElementById("btnSaveGas");
     if (btnSaveGas) {
-      btnSaveGas.className = `${mt.bg} text-white text-xs font-bold px-4 py-2 rounded-lg transition`;
+      btnSaveGas.className = `${mt.bg} ${mt.onBgText} text-xs font-bold px-4 py-2 rounded-lg transition`;
     }
 
     const modalQuickAddBtn = document.getElementById("modalQuickAddBtn");
     if (modalQuickAddBtn) {
-      modalQuickAddBtn.className = `flex-1 ${mt.bg} text-white text-sm font-bold py-2.5 rounded-xl transition`;
+      modalQuickAddBtn.className = `flex-1 ${mt.bg} ${mt.onBgText} text-sm font-bold py-2.5 rounded-xl transition`;
     }
 
     ["add", "table", "stats", "settings"].forEach(tab => {
@@ -534,14 +544,14 @@
 
   function getMemberBadgeClass(memberName) {
     if (memberName === settings.members[0]) return "bg-blue-500 text-white";
-    if (memberName === settings.members[1]) return "bg-pink-500 text-white";
+    if (memberName === settings.members[1]) return "bg-[#F9C6D4] text-[#7A2E46]";
     return "bg-slate-200 text-slate-700";
   }
 
   function getCategoryBadgeClass(memberName, type) {
     if (type === "income") return "bg-emerald-50 text-emerald-700";
     if (memberName === settings.members[0]) return "bg-blue-50 text-blue-600";
-    if (memberName === settings.members[1]) return "bg-pink-50 text-pink-600";
+    if (memberName === settings.members[1]) return "bg-[#FFF0F5] text-[#A84A67]";
     return "bg-slate-100 text-slate-600";
   }
 
@@ -639,7 +649,7 @@
       const isSelected = selectedMemberIdx === idx;
       const activeClass = idx === 0
         ? "bg-blue-500 text-white shadow-sm"
-        : "bg-pink-500 text-white shadow-sm";
+        : "bg-[#F9C6D4] text-[#7A2E46] shadow-sm";
       return `
         <button type="button" onclick="selectMember(${idx})"
           class="py-1.5 text-xs rounded-lg font-bold transition ${isSelected ? activeClass : 'text-slate-500 hover:text-slate-700'}">
@@ -657,11 +667,11 @@
 
     container.className = entryType === "income"
       ? "grid grid-cols-4 gap-2"
-      : "grid grid-cols-4 sm:grid-cols-8 gap-2";
+      : "grid grid-cols-4 sm:grid-cols-7 gap-2";
 
     container.innerHTML = list.map(cat => `
       <button type="button" onclick="selectCategory('${cat}')"
-        class="py-2 px-1 text-xs font-bold rounded-xl border transition ${currentCat === cat ? `${ft.bg} text-white ${ft.border} shadow-sm` : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+        class="py-2 px-1 text-xs font-bold rounded-xl border transition ${currentCat === cat ? `${ft.bg} ${ft.onBgText} ${ft.border} shadow-sm` : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
         ${cat}
       </button>
     `).join("");
@@ -798,7 +808,7 @@
       const isSelected = tableFilterMember === opt;
       let activeClass = "bg-slate-800 text-white";
       if (idx === 1) activeClass = "bg-blue-500 text-white";
-      if (idx === 2) activeClass = "bg-pink-500 text-white";
+      if (idx === 2) activeClass = "bg-[#F9C6D4] text-[#7A2E46]";
       return `
         <button onclick="setTableFilter(${JSON.stringify(opt).replace(/"/g, '&quot;')})"
           class="px-2.5 py-1 text-xs font-bold rounded-lg transition ${isSelected ? activeClass : 'bg-slate-100 text-slate-600'}">
@@ -829,10 +839,11 @@
     }
 
     const isBlueTable = tableFilterMember === settings.members[0];
-    const headerBg = isBlueTable ? "bg-blue-400" : "bg-pink-400";
-    const headerBorder = isBlueTable ? "border-blue-300" : "border-pink-300";
-    const totalText = isBlueTable ? "text-blue-600" : "text-pink-600";
-    const cellHover = isBlueTable ? "hover:bg-blue-50" : "hover:bg-pink-50";
+    const headerBg = isBlueTable ? "bg-blue-400" : "bg-[#FADADD]";
+    const headerText = isBlueTable ? "text-white" : "text-[#7A2E46]";
+    const headerBorder = isBlueTable ? "border-blue-300" : "border-[#F2B8C6]";
+    const totalText = isBlueTable ? "text-blue-600" : "text-[#B85A76]";
+    const cellHover = isBlueTable ? "hover:bg-blue-50" : "hover:bg-[#FFF0F5]";
 
     const [y, m] = currentMonth.split("-").map(Number);
     const daysInMonth = new Date(y, m, 0).getDate();
@@ -852,7 +863,7 @@
     });
 
     let html = `<thead>
-      <tr class="${headerBg} text-white font-bold">
+      <tr class="${headerBg} ${headerText} font-bold">
         <th class="sticky-col ${headerBg} px-3 py-2.5 text-left border-b ${headerBorder}">日期</th>
         ${EXPENSE_CATEGORIES.map(c => `<th class="px-2.5 py-2.5 text-right border-b ${headerBorder}">${c}</th>`).join("")}
         <th class="sticky-right bg-slate-100 text-slate-800 px-3 py-2.5 text-right border-b border-slate-200">總花費</th>
@@ -987,7 +998,7 @@
       const isSelected = statsFilterMember === opt;
       let activeClass = "bg-slate-800 text-white";
       if (idx === 1) activeClass = "bg-blue-500 text-white";
-      if (idx === 2) activeClass = "bg-pink-500 text-white";
+      if (idx === 2) activeClass = "bg-[#F9C6D4] text-[#7A2E46]";
       return `
         <button onclick="setStatsFilter(${JSON.stringify(opt).replace(/"/g, '&quot;')})"
           class="px-2.5 py-1 text-xs font-bold rounded-lg transition ${isSelected ? activeClass : 'bg-slate-100 text-slate-600'}">
@@ -1044,8 +1055,8 @@
       const mExp = allMonthRecs.filter(r => r.member === name && getRecordType(r) === "expense").reduce((s, r) => s + r.amount, 0);
       const mNet = mInc - mExp;
       const expPct = totalAllExp > 0 ? Math.round((mExp / totalAllExp) * 100) : 0;
-      const barColor = idx === 0 ? "bg-blue-500" : "bg-pink-500";
-      const badgeColor = idx === 0 ? "bg-blue-500 text-white" : "bg-pink-500 text-white";
+      const barColor = idx === 0 ? "bg-blue-500" : "bg-[#F4A9BE]";
+      const badgeColor = idx === 0 ? "bg-blue-500 text-white" : "bg-[#F9C6D4] text-[#7A2E46]";
 
       return `<div class="bg-slate-50 rounded-xl p-3 border border-slate-100 space-y-2">
         <div class="flex items-center justify-between">
@@ -1315,11 +1326,11 @@
     const year = new Date().getFullYear();
     const ym = `${year}-01`;
     const sampleExpense = [
-      [1,"三餐",70],[1,"日用品",500],[2,"三餐",190],[2,"車錢",701],[4,"車錢",557],[4,"電費",1757],
-      [5,"三餐",340],[5,"車錢",114],[6,"三餐",535],[7,"三餐",510],[8,"三餐",515],[8,"醫藥費",1100],[8,"其他",110],
+      [1,"三餐",70],[1,"日用品",500],[2,"三餐",190],[2,"交通費",701],[4,"交通費",557],[4,"電費",1757],
+      [5,"三餐",340],[5,"交通費",114],[6,"三餐",535],[7,"三餐",510],[8,"三餐",515],[8,"醫藥費",1100],[8,"其他",110],
       [9,"三餐",595],[10,"三餐",155],[11,"三餐",559],[11,"其他",3364],[12,"三餐",365],[13,"三餐",420],
-      [14,"其他",3538],[15,"三餐",410],[15,"車錢",114],[15,"醫藥費",1500],[16,"三餐",190],[16,"車錢",700],
-      [17,"三餐",220],[18,"三餐",270],[18,"其他食物",220],[19,"三餐",565],[19,"車錢",114],
+      [14,"其他",3538],[15,"三餐",410],[15,"交通費",114],[15,"醫藥費",1500],[16,"三餐",190],[16,"交通費",700],
+      [17,"三餐",220],[18,"三餐",270],[18,"其他食物",220],[19,"三餐",565],[19,"交通費",114],
       [20,"三餐",435],[20,"儲值",500],[20,"醫藥費",180],[20,"其他",5097],[21,"三餐",580],[21,"其他食物",75],
       [22,"三餐",190],[23,"三餐",400],[23,"其他",250],[24,"三餐",290],[25,"三餐",370],[26,"三餐",567],
       [27,"三餐",330],[28,"三餐",340],[29,"儲值",500],[30,"三餐",590]
@@ -1327,7 +1338,7 @@
     const sampleIncome = [
       [5, settings.members[0], "薪資", 55000, "1月薪資"],
       [5, settings.members[1], "薪資", 42000, "1月薪資"],
-      [15, settings.members[0], "回饋/退稅", 650, "信用卡回饋"]
+      [15, settings.members[0], "紅包/禮金", 650, "親友禮金"]
     ];
     records = records.filter(r => !r.date.startsWith(ym));
     sampleExpense.forEach(([d, cat, amt], idx) => {
