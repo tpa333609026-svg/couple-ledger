@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="錢ㄗ出去了" />
+  <title>錢ㄗ出去了</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background-color: #f8fafc;
+      padding-bottom: calc(76px + env(safe-area-inset-bottom));
+      -webkit-tap-highlight-color: transparent;
+    }
+    .table-scroll::-webkit-scrollbar { height: 6px; }
+    .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    .sticky-col { position: sticky; left: 0; z-index: 10; }
+    .sticky-right { position: sticky; right: 0; z-index: 10; }
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+  </style>
+</head>
+<body class="text-slate-800">
+
+  <!-- 頂部列 -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+    <div>
+      <h1 class="text-lg font-bold text-slate-900">錢ㄗ出去了</h1>
+      <p id="syncStatusText" class="text-xs text-slate-500">本機儲存模式</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <input id="globalMonthPicker" type="month" class="text-sm font-medium bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700" />
+      <button id="btnManualSync" onclick="syncFromCloud()" class="hidden text-xs bg-pink-50 text-pink-600 border border-pink-200 px-2.5 py-1.5 rounded-lg font-medium active:scale-95">
+        同步
+      </button>
+    </div>
+  </header>
+
+  <!-- 主內容區 -->
+  <main class="max-w-4xl mx-auto p-4">
+
+    <!-- 分頁 1：快速記帳 -->
+    <section id="tab-add" class="space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">日期</label>
+            <input id="inputDate" type="date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">付款人</label>
+            <div id="memberSelector" class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl"></div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1.5">支出分類</label>
+          <div id="categoryGrid" class="grid grid-cols-4 sm:grid-cols-8 gap-2"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">金額（支援算式，例如 120+65）</label>
+            <div class="relative">
+              <span class="absolute left-3 top-2.5 text-slate-400 font-bold">$</span>
+              <input id="inputAmount" type="text" inputmode="decimal" placeholder="輸入金額"
+                class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2.5 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-pink-400" />
+            </div>
+            <p id="calcPreview" class="text-xs text-pink-600 mt-1 h-4"></p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">備註（選填）</label>
+            <input id="inputNote" type="text" placeholder="例如：全聯採買、加油、晚餐"
+              class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400" />
+          </div>
+        </div>
+
+        <button onclick="addRecord()" class="w-full bg-pink-500 hover:bg-pink-600 active:scale-[0.99] text-white font-bold py-3 rounded-xl shadow-sm transition">
+          記一筆
+        </button>
+      </div>
+
+      <!-- 本月最近紀錄 -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-slate-800">最近記帳明細</h2>
+          <span id="monthTotalBadge" class="text-xs font-bold bg-pink-50 text-pink-600 px-2.5 py-1 rounded-full">本月 $0</span>
+        </div>
+        <div id="recentList" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- 分頁 2：月記帳表（完整還原原表） -->
+    <section id="tab-table" class="hidden space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-2xl border border-slate-200">
+        <div id="tableMemberFilter" class="flex gap-1.5 flex-wrap"></div>
+        <p class="text-xs text-slate-500">點擊任一格子可查看或補記</p>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto table-scroll">
+          <table id="ledgerTable" class="w-full text-xs sm:text-sm border-collapse whitespace-nowrap"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 分頁 3：花費分析 -->
+    <section id="tab-stats" class="hidden space-y-4">
+      <div class="grid grid-cols-2 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500">本月總花費</p>
+          <p id="statTotal" class="text-2xl font-bold text-slate-900 mt-1">$0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500">日均花費</p>
+          <p id="statDailyAvg" class="text-2xl font-bold text-pink-600 mt-1">$0</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <h2 class="text-sm font-bold text-slate-800">成員支出比例</h2>
+        <div id="memberStatsContainer" class="space-y-2.5"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <h2 class="text-sm font-bold text-slate-800">分類花費排行</h2>
+        <div id="categoryStatsContainer" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- 分頁 4：設定與匯出 -->
+    <section id="tab-settings" class="hidden space-y-4">
+      <!-- 成員稱呼 -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <h2 class="text-sm font-bold text-slate-800">成員稱呼設定</h2>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-blue-600 font-medium">成員 1（藍色）</label>
+            <input id="nameM1" type="text" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-pink-600 font-medium">成員 2（粉色）</label>
+            <input id="nameM2" type="text" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm" />
+          </div>
+        </div>
+        <button onclick="saveMemberNames()" class="bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-lg">儲存稱呼</button>
+      </div>
+
+      <!-- Google 試算表雲端同步 -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <h2 class="text-sm font-bold text-slate-800">夫妻雲端同步（Google Apps Script 網址）</h2>
+        <p class="text-xs text-slate-500">若要兩支手機即時同步，請貼上部署好的 Google Apps Script 網址；留空則僅儲存在目前手機。</p>
+        <input id="inputGasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+          class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs" />
+        <div class="flex gap-2">
+          <button onclick="saveGasUrl()" class="bg-pink-500 text-white text-xs font-bold px-4 py-2 rounded-lg">儲存並同步</button>
+          <button onclick="clearGasUrl()" class="bg-slate-100 text-slate-600 text-xs font-bold px-4 py-2 rounded-lg">改回本機模式</button>
+        </div>
+      </div>
+
+      <!-- 報表匯出與資料工具 -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5">
+        <h2 class="text-sm font-bold text-slate-800">報表匯出與資料管理</h2>
+        <button onclick="exportCSV()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold py-2.5 rounded-xl">
+          匯出本月 Excel (CSV) 記帳表
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="loadSampleData()" class="bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold py-2.5 rounded-xl">
+            載入 1 月範例 ($30,992)
+          </button>
+          <button onclick="exportJSON()" class="bg-slate-100 text-slate-700 text-xs font-bold py-2.5 rounded-xl">
+            備份全部資料 (JSON)
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="bg-slate-100 text-slate-700 text-xs font-bold py-2.5 rounded-xl text-center cursor-pointer">
+            還原備份 (JSON)
+            <input type="file" accept=".json" class="hidden" onchange="importJSON(event)" />
+          </label>
+          <button onclick="clearAllData()" class="bg-red-50 text-red-600 border border-red-200 text-xs font-bold py-2.5 rounded-xl">
+            清空所有資料
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 底部導覽列 -->
+  <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 pb-safe">
+    <div class="max-w-4xl mx-auto grid grid-cols-4 text-xs font-medium">
+      <button onclick="switchTab('add')" id="nav-add" class="py-3 flex flex-col items-center gap-0.5 text-pink-600 font-bold">
+        <span>✏️</span><span>快速記帳</span>
+      </button>
+      <button onclick="switchTab('table')" id="nav-table" class="py-3 flex flex-col items-center gap-0.5 text-slate-500">
+        <span>📋</span><span>月記帳表</span>
+      </button>
+      <button onclick="switchTab('stats')" id="nav-stats" class="py-3 flex flex-col items-center gap-0.5 text-slate-500">
+        <span>📊</span><span>花費分析</span>
+      </button>
+      <button onclick="switchTab('settings')" id="nav-settings" class="py-3 flex flex-col items-center gap-0.5 text-slate-500">
+        <span>⚙️</span><span>設定匯出</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 格子明細彈窗 -->
+  <div id="cellModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-4 space-y-3 max-h-[80vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 id="modalTitle" class="font-bold text-slate-800">明細</h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+      </div>
+      <div id="modalList" class="divide-y divide-slate-100"></div>
+      <div class="pt-2 border-t border-slate-100 flex gap-2">
+        <button id="modalQuickAddBtn" class="flex-1 bg-pink-500 text-white text-sm font-bold py-2.5 rounded-xl">在此格補記一筆</button>
+        <button onclick="closeModal()" class="px-4 bg-slate-100 text-slate-600 text-sm font-bold py-2.5 rounded-xl">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 提示訊息 Toast -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg"></div>
+
+<script>
+  const CATEGORIES = [
+    "三餐", "其他食物", "快樂", "娛樂",
+    "車錢", "加油", "日用品", "儲值",
+    "醫藥費", "房貸", "信貸", "保險",
+    "電費", "水費", "瓦斯費", "其他"
+  ];
+  const STORAGE_KEY = "couple_ledger_records_v1";
+  const SETTINGS_KEY = "couple_ledger_settings_v2";
+  const OLD_SETTINGS_KEY = "couple_ledger_settings_v1";
+
+  let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  let savedSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+  if (!savedSettings) {
+    const oldSettings = JSON.parse(localStorage.getItem(OLD_SETTINGS_KEY) || "null");
+    savedSettings = {
+      members: ["ㄓ", "ㄗ"],
+      gasUrl: oldSettings && oldSettings.gasUrl ? oldSettings.gasUrl : ""
+    };
+  }
+  let settings = savedSettings;
+  if (!Array.isArray(settings.members) || settings.members.length !== 2) {
+    settings.members = ["ㄓ", "ㄗ"];
+  }
+
+  let selectedCategory = CATEGORIES[0];
+  let selectedMemberIdx = 0;
+  let tableFilterMember = "ALL";
+
+  function getLocalDateStr(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  let currentMonth = getLocalDateStr().slice(0, 7);
+
+  function normalizeCategory(cat) {
+    if (CATEGORIES.includes(cat)) return cat;
+    if (cat === "房租") return "房貸";
+    return "其他";
+  }
+
+  function getMemberBadgeClass(memberName) {
+    if (memberName === settings.members[0]) return "bg-blue-50 text-blue-600";
+    if (memberName === settings.members[1]) return "bg-pink-50 text-pink-600";
+    return "bg-slate-100 text-slate-600";
+  }
+
+  // 工具函式
+  function escapeHTML(str) {
+    return String(str || "").replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s]));
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => el.classList.add("hidden"), 2200);
+  }
+
+  function safeEvaluate(expr) {
+    const cleaned = String(expr).replace(/\s+/g, "");
+    if (!cleaned || !/^[0-9+\-*/.()]+$/.test(cleaned)) return NaN;
+    try {
+      const val = Function('"use strict"; return (' + cleaned + ')')();
+      return (typeof val === "number" && isFinite(val)) ? Math.round(val) : NaN;
+    } catch { return NaN; }
+  }
+
+  function saveLocal() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  }
+
+  // 初始化
+  function init() {
+    const today = getLocalDateStr();
+    document.getElementById("inputDate").value = today;
+    document.getElementById("globalMonthPicker").value = currentMonth;
+    document.getElementById("globalMonthPicker").addEventListener("change", (e) => {
+      currentMonth = e.target.value;
+      renderAll();
+    });
+
+    document.getElementById("inputAmount").addEventListener("input", (e) => {
+      const raw = e.target.value.trim();
+      const preview = document.getElementById("calcPreview");
+      if (/[+\-*/]/.test(raw)) {
+        const res = safeEvaluate(raw);
+        preview.textContent = isNaN(res) ? "算式格式不完整" : `計算結果：$${res.toLocaleString()}`;
+      } else {
+        preview.textContent = "";
+      }
+    });
+
+    document.getElementById("nameM1").value = settings.members[0];
+    document.getElementById("nameM2").value = settings.members[1];
+    document.getElementById("inputGasUrl").value = settings.gasUrl || "";
+
+    saveLocal();
+    updateSyncUI();
+    renderAll();
+    if (settings.gasUrl) syncFromCloud(true);
+  }
+
+  function updateSyncUI() {
+    const status = document.getElementById("syncStatusText");
+    const btn = document.getElementById("btnManualSync");
+    if (settings.gasUrl) {
+      status.textContent = "雲端同步已啟用";
+      status.className = "text-xs text-emerald-600 font-medium";
+      btn.classList.remove("hidden");
+    } else {
+      status.textContent = "本機儲存模式";
+      status.className = "text-xs text-slate-500";
+      btn.classList.add("hidden");
+    }
+  }
+
+  function switchTab(tab) {
+    ["add", "table", "stats", "settings"].forEach(t => {
+      document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
+      const nav = document.getElementById(`nav-${t}`);
+      nav.className = t === tab
+        ? "py-3 flex flex-col items-center gap-0.5 text-pink-600 font-bold"
+        : "py-3 flex flex-col items-center gap-0.5 text-slate-500";
+    });
+    renderAll();
+  }
+
+  function renderAll() {
+    renderMemberSelector();
+    renderCategoryGrid();
+    renderRecentList();
+    renderLedgerTable();
+    renderStats();
+  }
+
+  function renderMemberSelector() {
+    const container = document.getElementById("memberSelector");
+    if (selectedMemberIdx >= settings.members.length) selectedMemberIdx = 0;
+    container.innerHTML = settings.members.map((m, idx) => {
+      const isSelected = selectedMemberIdx === idx;
+      const activeClass = idx === 0
+        ? "bg-blue-500 text-white shadow-sm"
+        : "bg-pink-500 text-white shadow-sm";
+      return `
+        <button type="button" onclick="selectedMemberIdx=${idx}; renderMemberSelector()"
+          class="py-1.5 text-xs rounded-lg font-bold transition ${isSelected ? activeClass : 'text-slate-500 hover:text-slate-700'}">
+          ${escapeHTML(m)}
+        </button>
+      `;
+    }).join("");
+  }
+
+  function renderCategoryGrid() {
+    const container = document.getElementById("categoryGrid");
+    container.innerHTML = CATEGORIES.map(cat => `
+      <button type="button" onclick="selectedCategory='${cat}'; renderCategoryGrid()"
+        class="py-2 px-1 text-xs font-bold rounded-xl border transition ${selectedCategory === cat ? 'bg-pink-500 text-white border-pink-500 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+        ${cat}
+      </button>
+    `).join("");
+  }
+
+  async function addRecord() {
+    const date = document.getElementById("inputDate").value;
+    const rawAmount = document.getElementById("inputAmount").value.trim();
+    const note = document.getElementById("inputNote").value.trim();
+    const amount = safeEvaluate(rawAmount);
+
+    if (!date) return showToast("請選擇日期");
+    if (isNaN(amount) || amount <= 0) return showToast("請輸入正確金額");
+
+    const rec = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      date,
+      category: selectedCategory,
+      amount,
+      member: settings.members[selectedMemberIdx],
+      note
+    };
+
+    records.push(rec);
+    currentMonth = date.slice(0, 7);
+    document.getElementById("globalMonthPicker").value = currentMonth;
+    document.getElementById("inputAmount").value = "";
+    document.getElementById("inputNote").value = "";
+    document.getElementById("calcPreview").textContent = "";
+
+    saveLocal();
+    renderAll();
+    showToast(`已記錄 ${rec.category} $${rec.amount.toLocaleString()}`);
+
+    if (settings.gasUrl) pushToCloud("add", rec);
+  }
+
+  async function deleteRecord(id) {
+    if (!confirm("確定要刪除這筆紀錄嗎？")) return;
+    records = records.filter(r => r.id !== id);
+    saveLocal();
+    renderAll();
+    closeModal();
+    showToast("已刪除紀錄");
+    if (settings.gasUrl) pushToCloud("delete", { id });
+  }
+
+  function getMonthRecords(filterMember = "ALL") {
+    return records.filter(r =>
+      r.date.startsWith(currentMonth) &&
+      (filterMember === "ALL" || r.member === filterMember)
+    );
+  }
+
+  function renderRecentList() {
+    const monthRecs = getMonthRecords().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+    const total = monthRecs.reduce((s, r) => s + r.amount, 0);
+    document.getElementById("monthTotalBadge").textContent = `${currentMonth.slice(5)}月總計 $${total.toLocaleString()}`;
+
+    const el = document.getElementById("recentList");
+    if (monthRecs.length === 0) {
+      el.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">本月尚無記帳資料</p>`;
+      return;
+    }
+
+    el.innerHTML = monthRecs.slice(0, 30).map(r => `
+      <div class="py-2.5 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-bold bg-pink-50 text-pink-600 px-2 py-0.5 rounded-md">${escapeHTML(normalizeCategory(r.category))}</span>
+            <span class="text-xs font-bold px-1.5 py-0.5 rounded ${getMemberBadgeClass(r.member)}">${escapeHTML(r.member)}</span>
+            <span class="text-xs text-slate-400">${r.date.slice(5)}</span>
+          </div>
+          ${r.note ? `<p class="text-xs text-slate-500 mt-1 truncate">${escapeHTML(r.note)}</p>` : ""}
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="font-bold text-slate-900">$${r.amount.toLocaleString()}</span>
+          <button onclick="deleteRecord('${r.id}')" class="text-xs text-slate-300 hover:text-red-500 px-1">✕</button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function setTableFilter(opt) {
+    tableFilterMember = opt;
+    renderLedgerTable();
+  }
+
+  function renderLedgerTable() {
+    const filterEl = document.getElementById("tableMemberFilter");
+    const filterOptions = ["ALL", ...settings.members];
+    if (!filterOptions.includes(tableFilterMember)) tableFilterMember = "ALL";
+
+    filterEl.innerHTML = filterOptions.map((opt, idx) => {
+      const isSelected = tableFilterMember === opt;
+      let activeClass = "bg-slate-800 text-white";
+      if (idx === 1) activeClass = "bg-blue-500 text-white";
+      if (idx === 2) activeClass = "bg-pink-500 text-white";
+      return `
+        <button onclick="setTableFilter(${JSON.stringify(opt).replace(/"/g, '&quot;')})"
+          class="px-2.5 py-1 text-xs font-bold rounded-lg transition ${isSelected ? activeClass : 'bg-slate-100 text-slate-600'}">
+          ${opt === "ALL" ? "全部" : escapeHTML(opt)}
+        </button>
+      `;
+    }).join("");
+
+    const [y, m] = currentMonth.split("-").map(Number);
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const monthRecs = getMonthRecords(tableFilterMember);
+
+    const catTotals = {};
+    CATEGORIES.forEach(c => catTotals[c] = 0);
+    const dayMap = {};
+    let grandTotal = 0;
+
+    monthRecs.forEach(r => {
+      const day = Number(r.date.slice(8, 10));
+      const cat = normalizeCategory(r.category);
+      if (!dayMap[day]) dayMap[day] = {};
+      dayMap[day][cat] = (dayMap[day][cat] || 0) + r.amount;
+      catTotals[cat] = (catTotals[cat] || 0) + r.amount;
+      grandTotal += r.amount;
+    });
+
+    let html = `<thead>
+      <tr class="bg-pink-400 text-white font-bold">
+        <th class="sticky-col bg-pink-400 px-3 py-2.5 text-left border-b border-pink-300">日期</th>
+        ${CATEGORIES.map(c => `<th class="px-2.5 py-2.5 text-right border-b border-pink-300">${c}</th>`).join("")}
+        <th class="sticky-right bg-slate-100 text-slate-800 px-3 py-2.5 text-right border-b border-slate-200">總花費</th>
+      </tr>
+      <tr class="bg-sky-50 font-bold text-slate-800">
+        <td class="sticky-col bg-amber-200 px-3 py-2 border-b border-slate-200">總花費</td>
+        ${CATEGORIES.map(c => `<td class="px-2.5 py-2 text-right border-b border-slate-200">${catTotals[c].toLocaleString()}</td>`).join("")}
+        <td class="sticky-right bg-white px-3 py-2 text-right border-b border-slate-200 text-pink-600">${grandTotal.toLocaleString()}</td>
+      </tr>
+      <tr class="bg-sky-50 text-slate-600">
+        <td class="sticky-col bg-amber-200 px-3 py-1.5 font-bold border-b border-slate-300">比例</td>
+        ${CATEGORIES.map(c => {
+          const pct = grandTotal > 0 ? Math.round((catTotals[c] / grandTotal) * 100) : 0;
+          return `<td class="px-2.5 py-1.5 text-right border-b border-slate-300">${pct}%</td>`;
+        }).join("")}
+        <td class="sticky-right bg-white px-3 py-1.5 text-right border-b border-slate-300 font-bold">100%</td>
+      </tr>
+    </thead><tbody>`;
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${currentMonth}-${String(d).padStart(2, "0")}`;
+      let dayTotal = 0;
+      const cells = CATEGORIES.map(c => {
+        const val = dayMap[d]?.[c] || 0;
+        dayTotal += val;
+        return `<td onclick="openCellModal('${dateStr}','${c}')"
+          class="px-2.5 py-2 text-right border-b border-r border-slate-100 cursor-pointer hover:bg-pink-50 ${val ? 'text-slate-900 font-medium' : 'text-transparent'}">
+          ${val ? val.toLocaleString() : "0"}
+        </td>`;
+      }).join("");
+
+      html += `<tr class="hover:bg-slate-50">
+        <td class="sticky-col bg-white px-3 py-2 border-b border-r border-slate-200 font-medium text-slate-600">${m}月${d}日</td>
+        ${cells}
+        <td class="sticky-right bg-slate-50 px-3 py-2 text-right border-b border-slate-200 font-bold ${dayTotal ? 'text-slate-900' : 'text-slate-400'}">${dayTotal.toLocaleString()}</td>
+      </tr>`;
+    }
+
+    html += `</tbody>`;
+    document.getElementById("ledgerTable").innerHTML = html;
+  }
+
+  function openCellModal(dateStr, category) {
+    const items = records.filter(r =>
+      r.date === dateStr &&
+      normalizeCategory(r.category) === category &&
+      (tableFilterMember === "ALL" || r.member === tableFilterMember)
+    );
+    document.getElementById("modalTitle").textContent = `${dateStr} · ${category}`;
+    const listEl = document.getElementById("modalList");
+    listEl.innerHTML = items.length === 0
+      ? `<p class="text-xs text-slate-400 py-4 text-center">這一格目前沒有花費</p>`
+      : items.map(r => `
+        <div class="py-2.5 flex items-center justify-between">
+          <div>
+            <span class="text-xs px-1.5 py-0.5 rounded font-bold ${getMemberBadgeClass(r.member)}">${escapeHTML(r.member)}</span>
+            <span class="text-xs text-slate-500 ml-1">${escapeHTML(r.note || "無備註")}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-sm">$${r.amount.toLocaleString()}</span>
+            <button onclick="deleteRecord('${r.id}')" class="text-xs text-red-500 font-bold px-1">刪除</button>
+          </div>
+        </div>
+      `).join("");
+
+    document.getElementById("modalQuickAddBtn").onclick = () => {
+      closeModal();
+      document.getElementById("inputDate").value = dateStr;
+      selectedCategory = category;
+      switchTab("add");
+      document.getElementById("inputAmount").focus();
+    };
+    document.getElementById("cellModal").classList.remove("hidden");
+  }
+
+  function closeModal() {
+    document.getElementById("cellModal").classList.add("hidden");
+  }
+
+  function renderStats() {
+    const monthRecs = getMonthRecords();
+    const total = monthRecs.reduce((s, r) => s + r.amount, 0);
+    const [y, m] = currentMonth.split("-").map(Number);
+    const daysInMonth = new Date(y, m, 0).getDate();
+    document.getElementById("statTotal").textContent = `$${total.toLocaleString()}`;
+    document.getElementById("statDailyAvg").textContent = `$${Math.round(total / daysInMonth).toLocaleString()}`;
+
+    // 成員統計
+    const mTotals = {};
+    settings.members.forEach(mem => mTotals[mem] = 0);
+    monthRecs.forEach(r => mTotals[r.member] = (mTotals[r.member] || 0) + r.amount);
+    document.getElementById("memberStatsContainer").innerHTML = Object.entries(mTotals).map(([name, val]) => {
+      const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+      const barColor = name === settings.members[0]
+        ? "bg-blue-500"
+        : (name === settings.members[1] ? "bg-pink-500" : "bg-slate-400");
+      return `<div>
+        <div class="flex justify-between text-xs mb-1">
+          <span class="font-bold text-slate-700">${escapeHTML(name)}</span>
+          <span class="text-slate-600">$${val.toLocaleString()} (${pct}%)</span>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+          <div class="${barColor} h-2.5 rounded-full" style="width:${pct}%"></div>
+        </div>
+      </div>`;
+    }).join("");
+
+    // 分類統計
+    const cTotals = CATEGORIES.map(c => ({
+      name: c,
+      val: monthRecs.filter(r => normalizeCategory(r.category) === c).reduce((s, r) => s + r.amount, 0)
+    })).sort((a, b) => b.val - a.val);
+
+    document.getElementById("categoryStatsContainer").innerHTML = cTotals.map(item => {
+      const pct = total > 0 ? Math.round((item.val / total) * 100) : 0;
+      return `<div>
+        <div class="flex justify-between text-xs mb-1">
+          <span class="font-bold text-slate-700">${item.name}</span>
+          <span class="text-slate-600">$${item.val.toLocaleString()} (${pct}%)</span>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+          <div class="bg-sky-500 h-2 rounded-full" style="width:${pct}%"></div>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  // 設定與匯出
+  function saveMemberNames() {
+    settings.members = [
+      document.getElementById("nameM1").value.trim() || "ㄓ",
+      document.getElementById("nameM2").value.trim() || "ㄗ"
+    ];
+    saveLocal();
+    renderAll();
+    showToast("已更新成員稱呼");
+  }
+
+  function saveGasUrl() {
+    settings.gasUrl = document.getElementById("inputGasUrl").value.trim();
+    saveLocal();
+    updateSyncUI();
+    if (settings.gasUrl) syncFromCloud();
+  }
+
+  function clearGasUrl() {
+    settings.gasUrl = "";
+    document.getElementById("inputGasUrl").value = "";
+    saveLocal();
+    updateSyncUI();
+    showToast("已切換回本機儲存模式");
+  }
+
+  async function syncFromCloud(silent = false) {
+    if (!settings.gasUrl) return;
+    try {
+      const res = await fetch(settings.gasUrl);
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        records = data;
+        saveLocal();
+        renderAll();
+        if (!silent) showToast("雲端同步完成");
+      }
+    } catch {
+      if (!silent) showToast("雲端同步失敗，請檢查網址設定");
+    }
+  }
+
+  async function pushToCloud(action, payload) {
+    try {
+      await fetch(settings.gasUrl, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, payload })
+      });
+    } catch {
+      showToast("雲端上傳失敗，已暫存於本機");
+    }
+  }
+
+  function exportCSV() {
+    const [y, m] = currentMonth.split("-").map(Number);
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const monthRecs = getMonthRecords();
+    const catTotals = {};
+    CATEGORIES.forEach(c => catTotals[c] = 0);
+    const dayMap = {};
+    let grandTotal = 0;
+
+    monthRecs.forEach(r => {
+      const day = Number(r.date.slice(8, 10));
+      const cat = normalizeCategory(r.category);
+      if (!dayMap[day]) dayMap[day] = {};
+      dayMap[day][cat] = (dayMap[day][cat] || 0) + r.amount;
+      catTotals[cat] += r.amount;
+      grandTotal += r.amount;
+    });
+
+    const rows = [
+      ["日期", ...CATEGORIES, "總花費"],
+      ["總花費", ...CATEGORIES.map(c => catTotals[c]), grandTotal],
+      ["比例", ...CATEGORIES.map(c => grandTotal ? Math.round((catTotals[c] / grandTotal) * 100) + "%" : "0%"), "100%"]
+    ];
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      let dayTotal = 0;
+      const vals = CATEGORIES.map(c => {
+        const v = dayMap[d]?.[c] || "";
+        if (v) dayTotal += v;
+        return v;
+      });
+      rows.push([`${m}月${d}日`, ...vals, dayTotal]);
+    }
+
+    const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `錢ㄗ出去了_${currentMonth}.csv`;
+    a.click();
+    showToast("已匯出 Excel (CSV)");
+  }
+
+  function exportJSON() {
+    const blob = new Blob([JSON.stringify(records, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `couple_ledger_backup_${getLocalDateStr()}.json`;
+    a.click();
+  }
+
+  function importJSON(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (Array.isArray(data)) {
+          records = data;
+          saveLocal();
+          renderAll();
+          showToast("備份還原成功");
+        }
+      } catch { showToast("檔案格式錯誤"); }
+    };
+    reader.readAsText(file);
+  }
+
+  function clearAllData() {
+    if (!confirm("確定要清空所有記帳資料嗎？此動作無法復原。")) return;
+    records = [];
+    saveLocal();
+    renderAll();
+    showToast("已清空資料");
+  }
+
+  function loadSampleData() {
+    const year = new Date().getFullYear();
+    const ym = `${year}-01`;
+    const sample = [
+      [1,"三餐",70],[1,"日用品",500],[2,"三餐",190],[2,"車錢",701],[4,"車錢",557],[4,"電費",1757],
+      [5,"三餐",340],[5,"車錢",114],[6,"三餐",535],[7,"三餐",510],[8,"三餐",515],[8,"醫藥費",1100],[8,"其他",110],
+      [9,"三餐",595],[10,"三餐",155],[11,"三餐",559],[11,"其他",3364],[12,"三餐",365],[13,"三餐",420],
+      [14,"其他",3538],[15,"三餐",410],[15,"車錢",114],[15,"醫藥費",1500],[16,"三餐",190],[16,"車錢",700],
+      [17,"三餐",220],[18,"三餐",270],[18,"其他食物",220],[19,"三餐",565],[19,"車錢",114],
+      [20,"三餐",435],[20,"儲值",500],[20,"醫藥費",180],[20,"其他",5097],[21,"三餐",580],[21,"其他食物",75],
+      [22,"三餐",190],[23,"三餐",400],[23,"其他",250],[24,"三餐",290],[25,"三餐",370],[26,"三餐",567],
+      [27,"三餐",330],[28,"三餐",340],[29,"儲值",500],[30,"三餐",590]
+    ];
+    records = records.filter(r => !r.date.startsWith(ym));
+    sample.forEach(([d, cat, amt], idx) => {
+      records.push({
+        id: "sample_" + idx,
+        date: `${ym}-${String(d).padStart(2, "0")}`,
+        category: cat,
+        amount: amt,
+        member: idx % 2 === 0 ? settings.members[0] : settings.members[1],
+        note: "1月範例資料"
+      });
+    });
+    currentMonth = ym;
+    document.getElementById("globalMonthPicker").value = currentMonth;
+    saveLocal();
+    renderAll();
+    switchTab("table");
+    showToast("已載入 1 月範例 ($30,992)");
+  }
+
+  init();
+</script>
+</body>
+</html>
