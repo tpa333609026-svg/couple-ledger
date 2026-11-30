@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+html_content = r"""<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
@@ -44,19 +44,31 @@
     <!-- 分頁 1：快速記帳 -->
     <section id="tab-add" class="space-y-4">
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
+        <!-- 支出 / 收入切換 -->
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <button type="button" id="btnTypeExpense" onclick="setEntryType('expense')"
+            class="py-2 text-sm font-bold rounded-lg transition bg-blue-500 text-white shadow-sm">
+            💸 支出
+          </button>
+          <button type="button" id="btnTypeIncome" onclick="setEntryType('income')"
+            class="py-2 text-sm font-bold rounded-lg transition text-slate-500 hover:text-slate-700">
+            💰 收入
+          </button>
+        </div>
+
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-medium text-slate-500 mb-1">日期</label>
             <input id="inputDate" type="date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-500 mb-1">付款人</label>
+            <label id="memberLabel" class="block text-xs font-medium text-slate-500 mb-1">付款人</label>
             <div id="memberSelector" class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl"></div>
           </div>
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1.5">支出分類</label>
+          <label id="categoryLabel" class="block text-xs font-medium text-slate-500 mb-1.5">支出分類</label>
           <div id="categoryGrid" class="grid grid-cols-4 sm:grid-cols-8 gap-2"></div>
         </div>
 
@@ -78,55 +90,159 @@
         </div>
 
         <button id="btnAddRecord" onclick="addRecord()" class="w-full bg-blue-500 hover:bg-blue-600 active:scale-[0.99] text-white font-bold py-3 rounded-xl shadow-sm transition">
-          記一筆
+          記一筆支出
         </button>
+      </div>
+
+      <!-- 本月收支快覽 -->
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm text-center">
+          <p class="text-[11px] text-slate-500">本月收入</p>
+          <p id="quickIncomeTotal" class="text-sm sm:text-base font-bold text-emerald-600 mt-0.5">$0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm text-center">
+          <p class="text-[11px] text-slate-500">本月支出</p>
+          <p id="quickExpenseTotal" class="text-sm sm:text-base font-bold text-slate-800 mt-0.5">$0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm text-center">
+          <p class="text-[11px] text-slate-500">本月盈虧</p>
+          <p id="quickNetTotal" class="text-sm sm:text-base font-bold text-emerald-600 mt-0.5">$0</p>
+        </div>
       </div>
 
       <!-- 本月最近紀錄 -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-sm font-bold text-slate-800">最近記帳明細</h2>
-          <span id="monthTotalBadge" class="text-xs font-bold bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full transition">本月 $0</span>
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm font-bold text-slate-800">最近收支明細</h2>
+          <div id="recentTypeFilter" class="flex gap-1"></div>
         </div>
         <div id="recentList" class="divide-y divide-slate-100"></div>
       </div>
     </section>
 
-    <!-- 分頁 2：月記帳表（完整還原原表） -->
+    <!-- 分頁 2：月記帳表（完整還原支出原表 + 本月盈虧與收入明細） -->
     <section id="tab-table" class="hidden space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-2xl border border-slate-200">
         <div id="tableMemberFilter" class="flex gap-1.5 flex-wrap"></div>
-        <p class="text-xs text-slate-500">點擊任一格子可查看或補記</p>
+        <p class="text-xs text-slate-500">點擊支出格子可查看或補記</p>
       </div>
 
+      <!-- 月表頂部收支盈虧條 -->
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-center">
+          <p class="text-[11px] text-emerald-700 font-medium">篩選收入</p>
+          <p id="tableSummaryIncome" class="text-sm sm:text-base font-bold text-emerald-700">$0</p>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-center">
+          <p class="text-[11px] text-slate-600 font-medium">篩選支出</p>
+          <p id="tableSummaryExpense" class="text-sm sm:text-base font-bold text-slate-800">$0</p>
+        </div>
+        <div id="tableSummaryNetBox" class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-center">
+          <p class="text-[11px] text-slate-600 font-medium">本月盈虧</p>
+          <p id="tableSummaryNet" class="text-sm sm:text-base font-bold text-emerald-700">$0</p>
+        </div>
+      </div>
+
+      <!-- 每日支出矩陣表 -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="overflow-x-auto table-scroll">
           <table id="ledgerTable" class="w-full text-xs sm:text-sm border-collapse whitespace-nowrap"></table>
         </div>
       </div>
+
+      <!-- 本月收入明細區塊 -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-800">💰 本月收入明細</h2>
+          <button onclick="quickAddIncome()" class="text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg active:scale-95">
+            + 補記收入
+          </button>
+        </div>
+        <div id="tableIncomeList" class="divide-y divide-slate-100"></div>
+      </div>
     </section>
 
-    <!-- 分頁 3：花費分析 -->
+    <!-- 分頁 3：收支與盈虧分析 -->
     <section id="tab-stats" class="hidden space-y-4">
-      <div class="grid grid-cols-2 gap-3">
-        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-          <p class="text-xs text-slate-500">本月總花費</p>
-          <p id="statTotal" class="text-2xl font-bold text-slate-900 mt-1">$0</p>
+      <!-- 成員篩選 -->
+      <div class="flex items-center justify-between gap-2 bg-white p-3 rounded-2xl border border-slate-200">
+        <span class="text-xs font-bold text-slate-600">統計對象</span>
+        <div id="statsMemberFilter" class="flex gap-1.5 flex-wrap"></div>
+      </div>
+
+      <!-- 本月淨盈虧主卡 -->
+      <div id="netHeroCard" class="rounded-2xl p-5 border shadow-sm bg-emerald-50 border-emerald-200">
+        <div class="flex items-center justify-between">
+          <p id="statMonthTitle" class="text-xs font-bold text-slate-600">本月盈虧結餘</p>
+          <span id="statStatusPill" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">盈餘</span>
         </div>
-        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-          <p class="text-xs text-slate-500">日均花費</p>
-          <p id="statDailyAvg" class="text-2xl font-bold text-blue-600 mt-1 transition">$0</p>
+        <p id="statNetAmount" class="text-3xl font-extrabold text-emerald-700 mt-1.5">$0</p>
+        <div class="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-black/10 text-xs">
+          <div>
+            <p class="text-slate-500">本月收入</p>
+            <p id="statIncome" class="font-bold text-emerald-700 text-sm mt-0.5">$0</p>
+          </div>
+          <div>
+            <p class="text-slate-500">本月支出</p>
+            <p id="statExpense" class="font-bold text-slate-800 text-sm mt-0.5">$0</p>
+          </div>
+          <div>
+            <p class="text-slate-500">結餘率 / 日均支</p>
+            <p id="statRateAndAvg" class="font-bold text-slate-700 text-sm mt-0.5">0% · $0</p>
+          </div>
         </div>
       </div>
 
+      <!-- 成員收支盈虧比較 -->
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
-        <h2 class="text-sm font-bold text-slate-800">成員支出比例</h2>
-        <div id="memberStatsContainer" class="space-y-2.5"></div>
+        <h2 class="text-sm font-bold text-slate-800">成員收支對比（本月）</h2>
+        <div id="memberStatsContainer" class="space-y-3"></div>
       </div>
 
+      <!-- 分類排行（收入 & 支出） -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+          <h2 class="text-sm font-bold text-emerald-700">💰 收入來源排行（本月）</h2>
+          <div id="incomeCategoryStatsContainer" class="space-y-2.5"></div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+          <h2 class="text-sm font-bold text-slate-800">💸 支出分類排行（本月）</h2>
+          <div id="categoryStatsContainer" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- 年度每月盈虧總表 -->
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
-        <h2 class="text-sm font-bold text-slate-800">分類花費排行</h2>
-        <div id="categoryStatsContainer" class="space-y-3"></div>
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 id="yearlyPnlTitle" class="text-sm font-bold text-slate-800">年度每月盈虧總覽</h2>
+            <p class="text-[11px] text-slate-400">點選任一月份可直接切換檢視當月明細</p>
+          </div>
+          <div class="flex items-center gap-1">
+            <button onclick="shiftYear(-1)" class="px-2 py-1 text-xs font-bold bg-slate-100 rounded-lg text-slate-600 active:scale-95">◀</button>
+            <span id="yearlyYearLabel" class="text-xs font-bold text-slate-700 px-1.5">2026</span>
+            <button onclick="shiftYear(1)" class="px-2 py-1 text-xs font-bold bg-slate-100 rounded-lg text-slate-600 active:scale-95">▶</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 bg-slate-50 rounded-xl p-2.5 text-center border border-slate-100">
+          <div>
+            <p class="text-[11px] text-slate-500">年累計收入</p>
+            <p id="yearTotalIncome" class="text-xs sm:text-sm font-bold text-emerald-600">$0</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-500">年累計支出</p>
+            <p id="yearTotalExpense" class="text-xs sm:text-sm font-bold text-slate-800">$0</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-500">年累計盈虧</p>
+            <p id="yearTotalNet" class="text-xs sm:text-sm font-bold text-emerald-600">$0</p>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table id="yearlyPnlTable" class="w-full text-xs border-collapse"></table>
+        </div>
       </div>
     </section>
 
@@ -164,11 +280,11 @@
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5">
         <h2 class="text-sm font-bold text-slate-800">報表匯出與資料管理</h2>
         <button onclick="exportCSV()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold py-2.5 rounded-xl">
-          匯出本月 Excel (CSV) 記帳表
+          匯出本月 Excel (CSV) 收支與盈虧表
         </button>
         <div class="grid grid-cols-2 gap-2">
           <button onclick="loadSampleData()" class="bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold py-2.5 rounded-xl">
-            載入 1 月範例 ($30,992)
+            載入 1 月收支範例
           </button>
           <button onclick="exportJSON()" class="bg-slate-100 text-slate-700 text-xs font-bold py-2.5 rounded-xl">
             備份全部資料 (JSON)
@@ -197,7 +313,7 @@
         <span>📋</span><span>月記帳表</span>
       </button>
       <button onclick="switchTab('stats')" id="nav-stats" class="py-3 flex flex-col items-center gap-0.5 text-slate-500 transition">
-        <span>📊</span><span>花費分析</span>
+        <span>📊</span><span>盈虧分析</span>
       </button>
       <button onclick="switchTab('settings')" id="nav-settings" class="py-3 flex flex-col items-center gap-0.5 text-slate-500 transition">
         <span>⚙️</span><span>設定匯出</span>
@@ -224,12 +340,17 @@
   <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg"></div>
 
 <script>
-  const CATEGORIES = [
+  const EXPENSE_CATEGORIES = [
     "三餐", "其他食物", "快樂", "娛樂",
     "車錢", "加油", "日用品", "儲值",
     "醫藥費", "房貸", "信貸", "保險",
     "電費", "水費", "瓦斯費", "其他"
   ];
+  const INCOME_CATEGORIES = [
+    "薪資", "獎金", "加班費", "兼職",
+    "投資獲利", "回饋/退稅", "紅包/禮金", "其他收入"
+  ];
+
   const STORAGE_KEY = "couple_ledger_records_v1";
   const SETTINGS_KEY = "couple_ledger_settings_v2";
   const OLD_SETTINGS_KEY = "couple_ledger_settings_v1";
@@ -248,9 +369,13 @@
     settings.members = ["ㄓ", "ㄗ"];
   }
 
-  let selectedCategory = CATEGORIES[0];
+  let entryType = "expense"; // "expense" | "income"
+  let selectedExpenseCategory = EXPENSE_CATEGORIES[0];
+  let selectedIncomeCategory = INCOME_CATEGORIES[0];
   let selectedMemberIdx = 0;
+  let recentFilterType = "ALL"; // "ALL" | "expense" | "income"
   let tableFilterMember = "ALL";
+  let statsFilterMember = "ALL";
   let currentTab = "add";
 
   function getLocalDateStr(d = new Date()) {
@@ -262,7 +387,26 @@
 
   let currentMonth = getLocalDateStr().slice(0, 7);
 
-  function getTheme() {
+  function getRecordType(r) {
+    return r.type === "income" ? "income" : "expense";
+  }
+
+  function normalizeCategory(cat, type = "expense") {
+    if (type === "income") {
+      return INCOME_CATEGORIES.includes(cat) ? cat : "其他收入";
+    }
+    if (EXPENSE_CATEGORIES.includes(cat)) return cat;
+    if (cat === "房租") return "房貸";
+    return "其他";
+  }
+
+  function formatSignedMoney(val) {
+    if (val > 0) return `+$${val.toLocaleString()}`;
+    if (val < 0) return `-$${Math.abs(val).toLocaleString()}`;
+    return `$0`;
+  }
+
+  function getMemberTheme() {
     const isBlue = selectedMemberIdx === 0;
     return isBlue ? {
       bg: "bg-blue-500",
@@ -283,63 +427,94 @@
     };
   }
 
-  function applyTheme() {
-    const t = getTheme();
+  function getActiveFormTheme() {
+    if (entryType === "income") {
+      return {
+        bg: "bg-emerald-500",
+        bgHover: "hover:bg-emerald-600",
+        bgLight: "bg-emerald-50",
+        text: "text-emerald-600",
+        border: "border-emerald-500",
+        borderLight: "border-emerald-200",
+        ring: "focus:ring-emerald-400"
+      };
+    }
+    return getMemberTheme();
+  }
 
-    const btnAdd = document.getElementById("btnAddRecord");
-    if (btnAdd) {
-      btnAdd.className = `w-full ${t.bg} ${t.bgHover} active:scale-[0.99] text-white font-bold py-3 rounded-xl shadow-sm transition`;
+  function applyTheme() {
+    const mt = getMemberTheme();
+    const ft = getActiveFormTheme();
+
+    const btnTypeExp = document.getElementById("btnTypeExpense");
+    const btnTypeInc = document.getElementById("btnTypeIncome");
+    if (btnTypeExp && btnTypeInc) {
+      btnTypeExp.className = entryType === "expense"
+        ? `py-2 text-sm font-bold rounded-lg transition ${mt.bg} text-white shadow-sm`
+        : "py-2 text-sm font-bold rounded-lg transition text-slate-500 hover:text-slate-700";
+      btnTypeInc.className = entryType === "income"
+        ? "py-2 text-sm font-bold rounded-lg transition bg-emerald-500 text-white shadow-sm"
+        : "py-2 text-sm font-bold rounded-lg transition text-slate-500 hover:text-slate-700";
+    }
+
+    const memberLabel = document.getElementById("memberLabel");
+    if (memberLabel) memberLabel.textContent = entryType === "income" ? "入帳成員" : "付款人";
+
+    const categoryLabel = document.getElementById("categoryLabel");
+    if (categoryLabel) categoryLabel.textContent = entryType === "income" ? "收入分類" : "支出分類";
+
+    const inputNote = document.getElementById("inputNote");
+    if (inputNote) {
+      inputNote.placeholder = entryType === "income" ? "例如：本薪、年終、股息入帳" : "例如：全聯採買、加油、晚餐";
+      inputNote.className = `w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${ft.ring} transition`;
     }
 
     const inputAmount = document.getElementById("inputAmount");
     if (inputAmount) {
-      inputAmount.className = `w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2.5 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 ${t.ring} transition`;
-    }
-
-    const inputNote = document.getElementById("inputNote");
-    if (inputNote) {
-      inputNote.className = `w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${t.ring} transition`;
+      inputAmount.className = `w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2.5 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 ${ft.ring} transition`;
     }
 
     const calcPreview = document.getElementById("calcPreview");
     if (calcPreview) {
-      calcPreview.className = `text-xs ${t.text} mt-1 h-4`;
+      calcPreview.className = `text-xs ${ft.text} mt-1 h-4`;
     }
 
-    const monthBadge = document.getElementById("monthTotalBadge");
-    if (monthBadge) {
-      monthBadge.className = `text-xs font-bold ${t.bgLight} ${t.text} px-2.5 py-1 rounded-full transition`;
+    const btnAdd = document.getElementById("btnAddRecord");
+    if (btnAdd) {
+      btnAdd.textContent = entryType === "income" ? "記一筆收入" : "記一筆支出";
+      btnAdd.className = `w-full ${ft.bg} ${ft.bgHover} active:scale-[0.99] text-white font-bold py-3 rounded-xl shadow-sm transition`;
     }
 
     const btnManualSync = document.getElementById("btnManualSync");
     if (btnManualSync) {
       const hiddenClass = settings.gasUrl ? "" : "hidden ";
-      btnManualSync.className = `${hiddenClass}text-xs ${t.bgLight} ${t.text} border ${t.borderLight} px-2.5 py-1.5 rounded-lg font-medium active:scale-95 transition`;
-    }
-
-    const statDailyAvg = document.getElementById("statDailyAvg");
-    if (statDailyAvg) {
-      statDailyAvg.className = `text-2xl font-bold ${t.text} mt-1 transition`;
+      btnManualSync.className = `${hiddenClass}text-xs ${mt.bgLight} ${mt.text} border ${mt.borderLight} px-2.5 py-1.5 rounded-lg font-medium active:scale-95 transition`;
     }
 
     const btnSaveGas = document.getElementById("btnSaveGas");
     if (btnSaveGas) {
-      btnSaveGas.className = `${t.bg} text-white text-xs font-bold px-4 py-2 rounded-lg transition`;
+      btnSaveGas.className = `${mt.bg} text-white text-xs font-bold px-4 py-2 rounded-lg transition`;
     }
 
     const modalQuickAddBtn = document.getElementById("modalQuickAddBtn");
     if (modalQuickAddBtn) {
-      modalQuickAddBtn.className = `flex-1 ${t.bg} text-white text-sm font-bold py-2.5 rounded-xl transition`;
+      modalQuickAddBtn.className = `flex-1 ${mt.bg} text-white text-sm font-bold py-2.5 rounded-xl transition`;
     }
 
     ["add", "table", "stats", "settings"].forEach(tab => {
       const nav = document.getElementById(`nav-${tab}`);
       if (nav) {
         nav.className = tab === currentTab
-          ? `py-3 flex flex-col items-center gap-0.5 ${t.text} font-bold transition`
+          ? `py-3 flex flex-col items-center gap-0.5 ${mt.text} font-bold transition`
           : "py-3 flex flex-col items-center gap-0.5 text-slate-500 transition";
       }
     });
+  }
+
+  function setEntryType(type) {
+    entryType = type;
+    applyTheme();
+    renderCategoryGrid();
   }
 
   function selectMember(idx) {
@@ -349,10 +524,12 @@
     renderCategoryGrid();
   }
 
-  function normalizeCategory(cat) {
-    if (CATEGORIES.includes(cat)) return cat;
-    if (cat === "房租") return "房貸";
-    return "其他";
+  function quickAddIncome() {
+    entryType = "income";
+    const today = getLocalDateStr();
+    document.getElementById("inputDate").value = today.startsWith(currentMonth) ? today : `${currentMonth}-01`;
+    switchTab("add");
+    document.getElementById("inputAmount").focus();
   }
 
   function getMemberBadgeClass(memberName) {
@@ -361,7 +538,8 @@
     return "bg-slate-200 text-slate-700";
   }
 
-  function getCategoryBadgeClass(memberName) {
+  function getCategoryBadgeClass(memberName, type) {
+    if (type === "income") return "bg-emerald-50 text-emerald-700";
     if (memberName === settings.members[0]) return "bg-blue-50 text-blue-600";
     if (memberName === settings.members[1]) return "bg-pink-50 text-pink-600";
     return "bg-slate-100 text-slate-600";
@@ -473,13 +651,29 @@
 
   function renderCategoryGrid() {
     const container = document.getElementById("categoryGrid");
-    const t = getTheme();
-    container.innerHTML = CATEGORIES.map(cat => `
-      <button type="button" onclick="selectedCategory='${cat}'; renderCategoryGrid()"
-        class="py-2 px-1 text-xs font-bold rounded-xl border transition ${selectedCategory === cat ? `${t.bg} text-white ${t.border} shadow-sm` : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+    const ft = getActiveFormTheme();
+    const list = entryType === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+    const currentCat = entryType === "income" ? selectedIncomeCategory : selectedExpenseCategory;
+
+    container.className = entryType === "income"
+      ? "grid grid-cols-4 gap-2"
+      : "grid grid-cols-4 sm:grid-cols-8 gap-2";
+
+    container.innerHTML = list.map(cat => `
+      <button type="button" onclick="selectCategory('${cat}')"
+        class="py-2 px-1 text-xs font-bold rounded-xl border transition ${currentCat === cat ? `${ft.bg} text-white ${ft.border} shadow-sm` : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
         ${cat}
       </button>
     `).join("");
+  }
+
+  function selectCategory(cat) {
+    if (entryType === "income") {
+      selectedIncomeCategory = cat;
+    } else {
+      selectedExpenseCategory = cat;
+    }
+    renderCategoryGrid();
   }
 
   async function addRecord() {
@@ -491,10 +685,12 @@
     if (!date) return showToast("請選擇日期");
     if (isNaN(amount) || amount <= 0) return showToast("請輸入正確金額");
 
+    const cat = entryType === "income" ? selectedIncomeCategory : selectedExpenseCategory;
     const rec = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      type: entryType,
       date,
-      category: selectedCategory,
+      category: cat,
       amount,
       member: settings.members[selectedMemberIdx],
       note
@@ -509,7 +705,8 @@
 
     saveLocal();
     renderAll();
-    showToast(`已記錄 ${rec.category} $${rec.amount.toLocaleString()}`);
+    const prefix = entryType === "income" ? "已記錄收入" : "已記錄支出";
+    showToast(`${prefix} ${rec.category} $${rec.amount.toLocaleString()}`);
 
     if (settings.gasUrl) pushToCloud("add", rec);
   }
@@ -524,40 +721,67 @@
     if (settings.gasUrl) pushToCloud("delete", { id });
   }
 
-  function getMonthRecords(filterMember = "ALL") {
+  function getMonthRecords(filterMember = "ALL", filterType = "ALL", ym = currentMonth) {
     return records.filter(r =>
-      r.date.startsWith(currentMonth) &&
-      (filterMember === "ALL" || r.member === filterMember)
+      r.date.startsWith(ym) &&
+      (filterMember === "ALL" || r.member === filterMember) &&
+      (filterType === "ALL" || getRecordType(r) === filterType)
     );
   }
 
   function renderRecentList() {
-    const monthRecs = getMonthRecords().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
-    const total = monthRecs.reduce((s, r) => s + r.amount, 0);
-    document.getElementById("monthTotalBadge").textContent = `${currentMonth.slice(5)}月總計 $${total.toLocaleString()}`;
+    const allMonthRecs = getMonthRecords("ALL", "ALL");
+    const totalIncome = allMonthRecs.filter(r => getRecordType(r) === "income").reduce((s, r) => s + r.amount, 0);
+    const totalExpense = allMonthRecs.filter(r => getRecordType(r) === "expense").reduce((s, r) => s + r.amount, 0);
+    const net = totalIncome - totalExpense;
+
+    document.getElementById("quickIncomeTotal").textContent = `+$${totalIncome.toLocaleString()}`;
+    document.getElementById("quickExpenseTotal").textContent = `-$${totalExpense.toLocaleString()}`;
+    const netEl = document.getElementById("quickNetTotal");
+    netEl.textContent = formatSignedMoney(net);
+    netEl.className = `text-sm sm:text-base font-bold mt-0.5 ${net >= 0 ? "text-emerald-600" : "text-rose-600"}`;
+
+    const filterBtns = [
+      { key: "ALL", label: "全部" },
+      { key: "expense", label: "支出" },
+      { key: "income", label: "收入" }
+    ];
+    document.getElementById("recentTypeFilter").innerHTML = filterBtns.map(b => `
+      <button onclick="recentFilterType='${b.key}'; renderRecentList()"
+        class="px-2 py-0.5 text-xs font-bold rounded-md transition ${recentFilterType === b.key ? (b.key === 'income' ? 'bg-emerald-500 text-white' : 'bg-slate-800 text-white') : 'bg-slate-100 text-slate-500'}">
+        ${b.label}
+      </button>
+    `).join("");
+
+    const monthRecs = getMonthRecords("ALL", recentFilterType)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 
     const el = document.getElementById("recentList");
     if (monthRecs.length === 0) {
-      el.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">本月尚無記帳資料</p>`;
+      el.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">本月尚無相關紀錄</p>`;
       return;
     }
 
-    el.innerHTML = monthRecs.slice(0, 30).map(r => `
-      <div class="py-2.5 flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5">
-            <span class="text-xs font-bold px-1.5 py-0.5 rounded ${getMemberBadgeClass(r.member)}">${escapeHTML(r.member)}</span>
-            <span class="text-xs font-bold px-2 py-0.5 rounded-md ${getCategoryBadgeClass(r.member)}">${escapeHTML(normalizeCategory(r.category))}</span>
-            <span class="text-xs text-slate-400">${r.date.slice(5)}</span>
+    el.innerHTML = monthRecs.slice(0, 40).map(r => {
+      const rType = getRecordType(r);
+      const isInc = rType === "income";
+      return `
+        <div class="py-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-xs font-bold px-1.5 py-0.5 rounded ${getMemberBadgeClass(r.member)}">${escapeHTML(r.member)}</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md ${getCategoryBadgeClass(r.member, rType)}">${isInc ? "💰 " : ""}${escapeHTML(normalizeCategory(r.category, rType))}</span>
+              <span class="text-xs text-slate-400">${r.date.slice(5)}</span>
+            </div>
+            ${r.note ? `<p class="text-xs text-slate-500 mt-1 truncate">${escapeHTML(r.note)}</p>` : ""}
           </div>
-          ${r.note ? `<p class="text-xs text-slate-500 mt-1 truncate">${escapeHTML(r.note)}</p>` : ""}
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-bold ${isInc ? 'text-emerald-600' : 'text-slate-900'}">${isInc ? '+' : '-'}$${r.amount.toLocaleString()}</span>
+            <button onclick="deleteRecord('${r.id}')" class="text-xs text-slate-300 hover:text-red-500 px-1">✕</button>
+          </div>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <span class="font-bold text-slate-900">$${r.amount.toLocaleString()}</span>
-          <button onclick="deleteRecord('${r.id}')" class="text-xs text-slate-300 hover:text-red-500 px-1">✕</button>
-        </div>
-      </div>
-    `).join("");
+      `;
+    }).join("");
   }
 
   function setTableFilter(opt) {
@@ -583,6 +807,27 @@
       `;
     }).join("");
 
+    const monthExpRecs = getMonthRecords(tableFilterMember, "expense");
+    const monthIncRecs = getMonthRecords(tableFilterMember, "income")
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+
+    const totalInc = monthIncRecs.reduce((s, r) => s + r.amount, 0);
+    const totalExp = monthExpRecs.reduce((s, r) => s + r.amount, 0);
+    const net = totalInc - totalExp;
+
+    document.getElementById("tableSummaryIncome").textContent = `+$${totalInc.toLocaleString()}`;
+    document.getElementById("tableSummaryExpense").textContent = `-$${totalExp.toLocaleString()}`;
+    const netBox = document.getElementById("tableSummaryNetBox");
+    const netVal = document.getElementById("tableSummaryNet");
+    netVal.textContent = formatSignedMoney(net);
+    if (net >= 0) {
+      netBox.className = "bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-center";
+      netVal.className = "text-sm sm:text-base font-bold text-emerald-700";
+    } else {
+      netBox.className = "bg-rose-50 border border-rose-200 rounded-xl p-2.5 text-center";
+      netVal.className = "text-sm sm:text-base font-bold text-rose-600";
+    }
+
     const isBlueTable = tableFilterMember === settings.members[0];
     const headerBg = isBlueTable ? "bg-blue-400" : "bg-pink-400";
     const headerBorder = isBlueTable ? "border-blue-300" : "border-pink-300";
@@ -591,16 +836,15 @@
 
     const [y, m] = currentMonth.split("-").map(Number);
     const daysInMonth = new Date(y, m, 0).getDate();
-    const monthRecs = getMonthRecords(tableFilterMember);
 
     const catTotals = {};
-    CATEGORIES.forEach(c => catTotals[c] = 0);
+    EXPENSE_CATEGORIES.forEach(c => catTotals[c] = 0);
     const dayMap = {};
     let grandTotal = 0;
 
-    monthRecs.forEach(r => {
+    monthExpRecs.forEach(r => {
       const day = Number(r.date.slice(8, 10));
-      const cat = normalizeCategory(r.category);
+      const cat = normalizeCategory(r.category, "expense");
       if (!dayMap[day]) dayMap[day] = {};
       dayMap[day][cat] = (dayMap[day][cat] || 0) + r.amount;
       catTotals[cat] = (catTotals[cat] || 0) + r.amount;
@@ -610,17 +854,17 @@
     let html = `<thead>
       <tr class="${headerBg} text-white font-bold">
         <th class="sticky-col ${headerBg} px-3 py-2.5 text-left border-b ${headerBorder}">日期</th>
-        ${CATEGORIES.map(c => `<th class="px-2.5 py-2.5 text-right border-b ${headerBorder}">${c}</th>`).join("")}
+        ${EXPENSE_CATEGORIES.map(c => `<th class="px-2.5 py-2.5 text-right border-b ${headerBorder}">${c}</th>`).join("")}
         <th class="sticky-right bg-slate-100 text-slate-800 px-3 py-2.5 text-right border-b border-slate-200">總花費</th>
       </tr>
       <tr class="bg-sky-50 font-bold text-slate-800">
         <td class="sticky-col bg-amber-200 px-3 py-2 border-b border-slate-200">總花費</td>
-        ${CATEGORIES.map(c => `<td class="px-2.5 py-2 text-right border-b border-slate-200">${catTotals[c].toLocaleString()}</td>`).join("")}
+        ${EXPENSE_CATEGORIES.map(c => `<td class="px-2.5 py-2 text-right border-b border-slate-200">${catTotals[c].toLocaleString()}</td>`).join("")}
         <td class="sticky-right bg-white px-3 py-2 text-right border-b border-slate-200 ${totalText}">${grandTotal.toLocaleString()}</td>
       </tr>
       <tr class="bg-sky-50 text-slate-600">
         <td class="sticky-col bg-amber-200 px-3 py-1.5 font-bold border-b border-slate-300">比例</td>
-        ${CATEGORIES.map(c => {
+        ${EXPENSE_CATEGORIES.map(c => {
           const pct = grandTotal > 0 ? Math.round((catTotals[c] / grandTotal) * 100) : 0;
           return `<td class="px-2.5 py-1.5 text-right border-b border-slate-300">${pct}%</td>`;
         }).join("")}
@@ -631,7 +875,7 @@
     for (let d = 1; d <= daysInMonth; d++) {
       const dateStr = `${currentMonth}-${String(d).padStart(2, "0")}`;
       let dayTotal = 0;
-      const cells = CATEGORIES.map(c => {
+      const cells = EXPENSE_CATEGORIES.map(c => {
         const val = dayMap[d]?.[c] || 0;
         dayTotal += val;
         return `<td onclick="openCellModal('${dateStr}','${c}')"
@@ -649,12 +893,36 @@
 
     html += `</tbody>`;
     document.getElementById("ledgerTable").innerHTML = html;
+
+    // 渲染本月收入明細
+    const incListEl = document.getElementById("tableIncomeList");
+    if (monthIncRecs.length === 0) {
+      incListEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">本月尚未記錄收入</p>`;
+    } else {
+      incListEl.innerHTML = monthIncRecs.map(r => `
+        <div class="py-2 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-bold px-1.5 py-0.5 rounded ${getMemberBadgeClass(r.member)}">${escapeHTML(r.member)}</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">${escapeHTML(normalizeCategory(r.category, "income"))}</span>
+              <span class="text-xs text-slate-400">${r.date.slice(5)}</span>
+            </div>
+            ${r.note ? `<p class="text-xs text-slate-500 mt-1 truncate">${escapeHTML(r.note)}</p>` : ""}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-bold text-emerald-600">+$${r.amount.toLocaleString()}</span>
+            <button onclick="deleteRecord('${r.id}')" class="text-xs text-slate-300 hover:text-red-500 px-1">✕</button>
+          </div>
+        </div>
+      `).join("");
+    }
   }
 
   function openCellModal(dateStr, category) {
     const items = records.filter(r =>
+      getRecordType(r) === "expense" &&
       r.date === dateStr &&
-      normalizeCategory(r.category) === category &&
+      normalizeCategory(r.category, "expense") === category &&
       (tableFilterMember === "ALL" || r.member === tableFilterMember)
     );
     document.getElementById("modalTitle").textContent = `${dateStr} · ${category}`;
@@ -676,8 +944,9 @@
 
     document.getElementById("modalQuickAddBtn").onclick = () => {
       closeModal();
+      entryType = "expense";
       document.getElementById("inputDate").value = dateStr;
-      selectedCategory = category;
+      selectedExpenseCategory = category;
       switchTab("add");
       document.getElementById("inputAmount").focus();
     };
@@ -689,52 +958,208 @@
     document.getElementById("cellModal").classList.add("hidden");
   }
 
+  function setStatsFilter(opt) {
+    statsFilterMember = opt;
+    renderStats();
+  }
+
+  function shiftYear(delta) {
+    const [y, m] = currentMonth.split("-").map(Number);
+    currentMonth = `${y + delta}-${String(m).padStart(2, "0")}`;
+    document.getElementById("globalMonthPicker").value = currentMonth;
+    renderAll();
+  }
+
+  function jumpToMonth(ym) {
+    currentMonth = ym;
+    document.getElementById("globalMonthPicker").value = currentMonth;
+    renderAll();
+    showToast(`已切換至 ${ym.replace("-", " 年 ")} 月`);
+  }
+
   function renderStats() {
-    const monthRecs = getMonthRecords();
-    const total = monthRecs.reduce((s, r) => s + r.amount, 0);
+    // 統計對象篩選列
+    const filterEl = document.getElementById("statsMemberFilter");
+    const filterOptions = ["ALL", ...settings.members];
+    if (!filterOptions.includes(statsFilterMember)) statsFilterMember = "ALL";
+
+    filterEl.innerHTML = filterOptions.map((opt, idx) => {
+      const isSelected = statsFilterMember === opt;
+      let activeClass = "bg-slate-800 text-white";
+      if (idx === 1) activeClass = "bg-blue-500 text-white";
+      if (idx === 2) activeClass = "bg-pink-500 text-white";
+      return `
+        <button onclick="setStatsFilter(${JSON.stringify(opt).replace(/"/g, '&quot;')})"
+          class="px-2.5 py-1 text-xs font-bold rounded-lg transition ${isSelected ? activeClass : 'bg-slate-100 text-slate-600'}">
+          ${opt === "ALL" ? "家庭合計" : escapeHTML(opt)}
+        </button>
+      `;
+    }).join("");
+
     const [y, m] = currentMonth.split("-").map(Number);
     const daysInMonth = new Date(y, m, 0).getDate();
-    document.getElementById("statTotal").textContent = `$${total.toLocaleString()}`;
-    document.getElementById("statDailyAvg").textContent = `$${Math.round(total / daysInMonth).toLocaleString()}`;
+    const monthIncRecs = getMonthRecords(statsFilterMember, "income");
+    const monthExpRecs = getMonthRecords(statsFilterMember, "expense");
+    const totalIncome = monthIncRecs.reduce((s, r) => s + r.amount, 0);
+    const totalExpense = monthExpRecs.reduce((s, r) => s + r.amount, 0);
+    const net = totalIncome - totalExpense;
+    const savingsRate = totalIncome > 0 ? Math.round((net / totalIncome) * 100) : 0;
+    const dailyAvg = Math.round(totalExpense / daysInMonth);
 
-    // 成員統計
-    const mTotals = {};
-    settings.members.forEach(mem => mTotals[mem] = 0);
-    monthRecs.forEach(r => mTotals[r.member] = (mTotals[r.member] || 0) + r.amount);
-    document.getElementById("memberStatsContainer").innerHTML = Object.entries(mTotals).map(([name, val]) => {
-      const pct = total > 0 ? Math.round((val / total) * 100) : 0;
-      const barColor = name === settings.members[0]
-        ? "bg-blue-500"
-        : (name === settings.members[1] ? "bg-pink-500" : "bg-slate-400");
-      return `<div>
-        <div class="flex justify-between text-xs mb-1">
-          <span class="font-bold text-slate-700">${escapeHTML(name)}</span>
-          <span class="text-slate-600">$${val.toLocaleString()} (${pct}%)</span>
+    // 主盈虧卡
+    const heroCard = document.getElementById("netHeroCard");
+    const statusPill = document.getElementById("statStatusPill");
+    const netAmountEl = document.getElementById("statNetAmount");
+    const targetName = statsFilterMember === "ALL" ? "家庭" : statsFilterMember;
+    document.getElementById("statMonthTitle").textContent = `${y}年${m}月 ${targetName}盈虧結餘`;
+    netAmountEl.textContent = formatSignedMoney(net);
+    document.getElementById("statIncome").textContent = `+$${totalIncome.toLocaleString()}`;
+    document.getElementById("statExpense").textContent = `-$${totalExpense.toLocaleString()}`;
+    document.getElementById("statRateAndAvg").textContent = totalIncome > 0
+      ? `${savingsRate}% · $${dailyAvg.toLocaleString()}`
+      : `— · $${dailyAvg.toLocaleString()}`;
+
+    if (net > 0) {
+      heroCard.className = "rounded-2xl p-5 border shadow-sm bg-emerald-50 border-emerald-200";
+      statusPill.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white";
+      statusPill.textContent = "本月盈餘";
+      netAmountEl.className = "text-3xl font-extrabold text-emerald-700 mt-1.5";
+    } else if (net < 0) {
+      heroCard.className = "rounded-2xl p-5 border shadow-sm bg-rose-50 border-rose-200";
+      statusPill.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-600 text-white";
+      statusPill.textContent = "本月超支";
+      netAmountEl.className = "text-3xl font-extrabold text-rose-600 mt-1.5";
+    } else {
+      heroCard.className = "rounded-2xl p-5 border shadow-sm bg-slate-50 border-slate-200";
+      statusPill.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-500 text-white";
+      statusPill.textContent = "收支打平";
+      netAmountEl.className = "text-3xl font-extrabold text-slate-700 mt-1.5";
+    }
+
+    // 成員收支對比（永遠顯示兩人各自收入、支出、盈虧）
+    const allMonthRecs = getMonthRecords("ALL", "ALL");
+    const totalAllExp = allMonthRecs.filter(r => getRecordType(r) === "expense").reduce((s, r) => s + r.amount, 0);
+    document.getElementById("memberStatsContainer").innerHTML = settings.members.map((name, idx) => {
+      const mInc = allMonthRecs.filter(r => r.member === name && getRecordType(r) === "income").reduce((s, r) => s + r.amount, 0);
+      const mExp = allMonthRecs.filter(r => r.member === name && getRecordType(r) === "expense").reduce((s, r) => s + r.amount, 0);
+      const mNet = mInc - mExp;
+      const expPct = totalAllExp > 0 ? Math.round((mExp / totalAllExp) * 100) : 0;
+      const barColor = idx === 0 ? "bg-blue-500" : "bg-pink-500";
+      const badgeColor = idx === 0 ? "bg-blue-500 text-white" : "bg-pink-500 text-white";
+
+      return `<div class="bg-slate-50 rounded-xl p-3 border border-slate-100 space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold px-2 py-0.5 rounded ${badgeColor}">${escapeHTML(name)}</span>
+            <span class="text-xs text-slate-500">支出佔比 ${expPct}%</span>
+          </div>
+          <span class="text-xs font-bold ${mNet >= 0 ? 'text-emerald-600' : 'text-rose-600'}">結餘 ${formatSignedMoney(mNet)}</span>
         </div>
-        <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
-          <div class="${barColor} h-2.5 rounded-full" style="width:${pct}%"></div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="text-emerald-700">收入 <span class="font-bold">+$${mInc.toLocaleString()}</span></div>
+          <div class="text-slate-700 text-right">支出 <span class="font-bold">-$${mExp.toLocaleString()}</span></div>
+        </div>
+        <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+          <div class="${barColor} h-2 rounded-full" style="width:${expPct}%"></div>
         </div>
       </div>`;
     }).join("");
 
-    // 分類統計
-    const cTotals = CATEGORIES.map(c => ({
+    // 收入來源排行
+    const incCats = INCOME_CATEGORIES.map(c => ({
       name: c,
-      val: monthRecs.filter(r => normalizeCategory(r.category) === c).reduce((s, r) => s + r.amount, 0)
-    })).sort((a, b) => b.val - a.val);
+      val: monthIncRecs.filter(r => normalizeCategory(r.category, "income") === c).reduce((s, r) => s + r.amount, 0)
+    })).filter(i => i.val > 0).sort((a, b) => b.val - a.val);
 
-    document.getElementById("categoryStatsContainer").innerHTML = cTotals.map(item => {
-      const pct = total > 0 ? Math.round((item.val / total) * 100) : 0;
-      return `<div>
-        <div class="flex justify-between text-xs mb-1">
-          <span class="font-bold text-slate-700">${item.name}</span>
-          <span class="text-slate-600">$${item.val.toLocaleString()} (${pct}%)</span>
-        </div>
-        <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-          <div class="bg-sky-500 h-2 rounded-full" style="width:${pct}%"></div>
-        </div>
-      </div>`;
-    }).join("");
+    document.getElementById("incomeCategoryStatsContainer").innerHTML = incCats.length === 0
+      ? `<p class="text-xs text-slate-400 text-center py-4">本月尚無收入紀錄</p>`
+      : incCats.map(item => {
+        const pct = totalIncome > 0 ? Math.round((item.val / totalIncome) * 100) : 0;
+        return `<div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="font-bold text-slate-700">${item.name}</span>
+            <span class="text-emerald-700 font-medium">+$${item.val.toLocaleString()} (${pct}%)</span>
+          </div>
+          <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+            <div class="bg-emerald-500 h-2 rounded-full" style="width:${pct}%"></div>
+          </div>
+        </div>`;
+      }).join("");
+
+    // 支出分類排行
+    const expCats = EXPENSE_CATEGORIES.map(c => ({
+      name: c,
+      val: monthExpRecs.filter(r => normalizeCategory(r.category, "expense") === c).reduce((s, r) => s + r.amount, 0)
+    })).filter(i => i.val > 0).sort((a, b) => b.val - a.val);
+
+    document.getElementById("categoryStatsContainer").innerHTML = expCats.length === 0
+      ? `<p class="text-xs text-slate-400 text-center py-4">本月尚無支出紀錄</p>`
+      : expCats.map(item => {
+        const pct = totalExpense > 0 ? Math.round((item.val / totalExpense) * 100) : 0;
+        return `<div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="font-bold text-slate-700">${item.name}</span>
+            <span class="text-slate-600">$${item.val.toLocaleString()} (${pct}%)</span>
+          </div>
+          <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+            <div class="bg-sky-500 h-2 rounded-full" style="width:${pct}%"></div>
+          </div>
+        </div>`;
+      }).join("");
+
+    // 年度 1～12 月盈虧總表
+    document.getElementById("yearlyPnlTitle").textContent = `${y}年 每月盈虧總覽（${targetName}）`;
+    document.getElementById("yearlyYearLabel").textContent = `${y}年`;
+
+    let yearIncSum = 0;
+    let yearExpSum = 0;
+    let rowsHtml = `<thead>
+      <tr class="border-b border-slate-200 text-slate-500">
+        <th class="py-2 text-left font-bold">月份</th>
+        <th class="py-2 text-right font-bold">收入</th>
+        <th class="py-2 text-right font-bold">支出</th>
+        <th class="py-2 text-right font-bold">當月盈虧</th>
+      </tr>
+    </thead><tbody class="divide-y divide-slate-100">`;
+
+    for (let mo = 1; mo <= 12; mo++) {
+      const ym = `${y}-${String(mo).padStart(2, "0")}`;
+      const mInc = getMonthRecords(statsFilterMember, "income", ym).reduce((s, r) => s + r.amount, 0);
+      const mExp = getMonthRecords(statsFilterMember, "expense", ym).reduce((s, r) => s + r.amount, 0);
+      const mNet = mInc - mExp;
+      yearIncSum += mInc;
+      yearExpSum += mExp;
+
+      const isCurrent = ym === currentMonth;
+      const hasData = mInc > 0 || mExp > 0;
+      const netColor = !hasData ? "text-slate-300" : (mNet > 0 ? "text-emerald-600 font-bold" : (mNet < 0 ? "text-rose-600 font-bold" : "text-slate-600 font-bold"));
+
+      rowsHtml += `<tr onclick="jumpToMonth('${ym}')" class="cursor-pointer transition ${isCurrent ? 'bg-amber-50/80' : 'hover:bg-slate-50'}">
+        <td class="py-2.5 font-bold ${isCurrent ? 'text-slate-900' : (hasData ? 'text-slate-700' : 'text-slate-400')}">
+          ${mo}月${isCurrent ? ' <span class="text-[10px] bg-amber-200 text-amber-800 px-1.5 py-0.5 rounded ml-1">目前</span>' : ''}
+        </td>
+        <td class="py-2.5 text-right ${mInc > 0 ? 'text-emerald-600 font-medium' : 'text-slate-300'}">${mInc > 0 ? '+' + mInc.toLocaleString() : '0'}</td>
+        <td class="py-2.5 text-right ${mExp > 0 ? 'text-slate-700 font-medium' : 'text-slate-300'}">${mExp > 0 ? mExp.toLocaleString() : '0'}</td>
+        <td class="py-2.5 text-right ${netColor}">${hasData ? formatSignedMoney(mNet) : '$0'}</td>
+      </tr>`;
+    }
+
+    const yearNet = yearIncSum - yearExpSum;
+    rowsHtml += `</tbody><tfoot>
+      <tr class="border-t-2 border-slate-300 bg-slate-50 font-bold">
+        <td class="py-2.5 text-slate-800">年度合計</td>
+        <td class="py-2.5 text-right text-emerald-700">+${yearIncSum.toLocaleString()}</td>
+        <td class="py-2.5 text-right text-slate-800">${yearExpSum.toLocaleString()}</td>
+        <td class="py-2.5 text-right ${yearNet >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${formatSignedMoney(yearNet)}</td>
+      </tr>
+    </tfoot>`;
+
+    document.getElementById("yearlyPnlTable").innerHTML = rowsHtml;
+    document.getElementById("yearTotalIncome").textContent = `+$${yearIncSum.toLocaleString()}`;
+    document.getElementById("yearTotalExpense").textContent = `-$${yearExpSum.toLocaleString()}`;
+    const yearNetEl = document.getElementById("yearTotalNet");
+    yearNetEl.textContent = formatSignedMoney(yearNet);
+    yearNetEl.className = `text-xs sm:text-sm font-bold ${yearNet >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
   }
 
   // 設定與匯出
@@ -795,36 +1220,53 @@
   function exportCSV() {
     const [y, m] = currentMonth.split("-").map(Number);
     const daysInMonth = new Date(y, m, 0).getDate();
-    const monthRecs = getMonthRecords();
-    const catTotals = {};
-    CATEGORIES.forEach(c => catTotals[c] = 0);
-    const dayMap = {};
-    let grandTotal = 0;
+    const monthExpRecs = getMonthRecords("ALL", "expense");
+    const monthIncRecs = getMonthRecords("ALL", "income").sort((a, b) => a.date.localeCompare(b.date));
 
-    monthRecs.forEach(r => {
+    const catTotals = {};
+    EXPENSE_CATEGORIES.forEach(c => catTotals[c] = 0);
+    const dayMap = {};
+    let totalExpense = 0;
+
+    monthExpRecs.forEach(r => {
       const day = Number(r.date.slice(8, 10));
-      const cat = normalizeCategory(r.category);
+      const cat = normalizeCategory(r.category, "expense");
       if (!dayMap[day]) dayMap[day] = {};
       dayMap[day][cat] = (dayMap[day][cat] || 0) + r.amount;
       catTotals[cat] += r.amount;
-      grandTotal += r.amount;
+      totalExpense += r.amount;
     });
 
+    const totalIncome = monthIncRecs.reduce((s, r) => s + r.amount, 0);
+    const net = totalIncome - totalExpense;
+
     const rows = [
-      ["日期", ...CATEGORIES, "總花費"],
-      ["總花費", ...CATEGORIES.map(c => catTotals[c]), grandTotal],
-      ["比例", ...CATEGORIES.map(c => grandTotal ? Math.round((catTotals[c] / grandTotal) * 100) + "%" : "0%"), "100%"]
+      ["日期", ...EXPENSE_CATEGORIES, "總花費"],
+      ["總花費", ...EXPENSE_CATEGORIES.map(c => catTotals[c]), totalExpense],
+      ["比例", ...EXPENSE_CATEGORIES.map(c => totalExpense ? Math.round((catTotals[c] / totalExpense) * 100) + "%" : "0%"), "100%"]
     ];
 
     for (let d = 1; d <= daysInMonth; d++) {
       let dayTotal = 0;
-      const vals = CATEGORIES.map(c => {
+      const vals = EXPENSE_CATEGORIES.map(c => {
         const v = dayMap[d]?.[c] || "";
         if (v) dayTotal += v;
         return v;
       });
       rows.push([`${m}月${d}日`, ...vals, dayTotal]);
     }
+
+    rows.push([]);
+    rows.push(["本月收支盈虧摘要", "金額"]);
+    rows.push(["本月總收入", totalIncome]);
+    rows.push(["本月總支出", totalExpense]);
+    rows.push(["本月淨盈虧", net]);
+    rows.push([]);
+    rows.push(["收入日期", "成員", "收入分類", "金額", "備註"]);
+    monthIncRecs.forEach(r => {
+      const safeNote = String(r.note || "").replace(/"/g, '""');
+      rows.push([r.date, r.member, normalizeCategory(r.category, "income"), r.amount, `"${safeNote}"`]);
+    });
 
     const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -872,7 +1314,7 @@
   function loadSampleData() {
     const year = new Date().getFullYear();
     const ym = `${year}-01`;
-    const sample = [
+    const sampleExpense = [
       [1,"三餐",70],[1,"日用品",500],[2,"三餐",190],[2,"車錢",701],[4,"車錢",557],[4,"電費",1757],
       [5,"三餐",340],[5,"車錢",114],[6,"三餐",535],[7,"三餐",510],[8,"三餐",515],[8,"醫藥費",1100],[8,"其他",110],
       [9,"三餐",595],[10,"三餐",155],[11,"三餐",559],[11,"其他",3364],[12,"三餐",365],[13,"三餐",420],
@@ -882,26 +1324,60 @@
       [22,"三餐",190],[23,"三餐",400],[23,"其他",250],[24,"三餐",290],[25,"三餐",370],[26,"三餐",567],
       [27,"三餐",330],[28,"三餐",340],[29,"儲值",500],[30,"三餐",590]
     ];
+    const sampleIncome = [
+      [5, settings.members[0], "薪資", 55000, "1月薪資"],
+      [5, settings.members[1], "薪資", 42000, "1月薪資"],
+      [15, settings.members[0], "回饋/退稅", 650, "信用卡回饋"]
+    ];
     records = records.filter(r => !r.date.startsWith(ym));
-    sample.forEach(([d, cat, amt], idx) => {
+    sampleExpense.forEach(([d, cat, amt], idx) => {
       records.push({
-        id: "sample_" + idx,
+        id: "sample_exp_" + idx,
+        type: "expense",
         date: `${ym}-${String(d).padStart(2, "0")}`,
         category: cat,
         amount: amt,
         member: idx % 2 === 0 ? settings.members[0] : settings.members[1],
-        note: "1月範例資料"
+        note: "1月支出範例"
+      });
+    });
+    sampleIncome.forEach(([d, mem, cat, amt, note], idx) => {
+      records.push({
+        id: "sample_inc_" + idx,
+        type: "income",
+        date: `${ym}-${String(d).padStart(2, "0")}`,
+        category: cat,
+        amount: amt,
+        member: mem,
+        note
       });
     });
     currentMonth = ym;
     document.getElementById("globalMonthPicker").value = currentMonth;
     saveLocal();
     renderAll();
-    switchTab("table");
-    showToast("已載入 1 月範例 ($30,992)");
+    switchTab("stats");
+    showToast("已載入 1 月收支範例，可查看盈虧分析");
   }
 
   init();
 </script>
 </body>
 </html>
+"""
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(html_content)
+
+# Sanity checks
+assert "EXPENSE_CATEGORIES" in html_content
+assert "INCOME_CATEGORIES" in html_content
+assert "yearlyPnlTable" in html_content
+assert "function setEntryType" in html_content
+assert "function shiftYear" in html_content
+assert "function jumpToMonth" in html_content
+assert "錢ㄗ出去了" in html_content
+assert r'join("\n")' in html_content
+assert r'"\uFEFF"' in html_content
+
+print("Saved index.html successfully. Length:", len(html_content), "Lines:", len(html_content.splitlines()))
