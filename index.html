@@ -1,4 +1,4 @@
-html_content = r"""<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
@@ -1364,20 +1364,3 @@ html_content = r"""<!DOCTYPE html>
 </script>
 </body>
 </html>
-"""
-
-with open("index.html", "w", encoding="utf-8") as f:
-    f.write(html_content)
-
-# Sanity checks
-assert "EXPENSE_CATEGORIES" in html_content
-assert "INCOME_CATEGORIES" in html_content
-assert "yearlyPnlTable" in html_content
-assert "function setEntryType" in html_content
-assert "function shiftYear" in html_content
-assert "function jumpToMonth" in html_content
-assert "錢ㄗ出去了" in html_content
-assert r'join("\n")' in html_content
-assert r'"\uFEFF"' in html_content
-
-print("Saved index.html successfully. Length:", len(html_content), "Lines:", len(html_content.splitlines()))
