@@ -75,17 +75,32 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-500 mb-1">金額（支援算式，例如 120+65）</label>
+            <label class="block text-xs font-medium text-slate-500 mb-1">金額（支援算式，例如 100+125）</label>
             <div class="relative">
               <span class="absolute left-3 top-2.5 text-slate-400 font-bold">$</span>
               <input id="inputAmount" type="text" inputmode="decimal" placeholder="輸入金額"
                 class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2.5 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-400 transition" />
             </div>
-            <p id="calcPreview" class="text-xs text-blue-600 mt-1 h-4"></p>
+            <!-- 手機快捷算式按鈕列 -->
+            <div id="calcToolbar" class="grid grid-cols-6 gap-1.5 mt-2">
+              <button type="button" onmousedown="event.preventDefault()" onclick="appendCalcOp('+')"
+                class="calc-op-btn py-2 text-base font-bold rounded-xl bg-blue-50 text-blue-600 border border-blue-200 active:scale-95 transition">+</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="appendCalcOp('-')"
+                class="calc-op-btn py-2 text-base font-bold rounded-xl bg-blue-50 text-blue-600 border border-blue-200 active:scale-95 transition">−</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="appendCalcOp('×')"
+                class="calc-op-btn py-2 text-base font-bold rounded-xl bg-blue-50 text-blue-600 border border-blue-200 active:scale-95 transition">×</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="appendCalcOp('÷')"
+                class="calc-op-btn py-2 text-base font-bold rounded-xl bg-blue-50 text-blue-600 border border-blue-200 active:scale-95 transition">÷</button>
+              <button type="button" id="btnCalcEquals" onmousedown="event.preventDefault()" onclick="evaluateAmountNow()"
+                class="py-2 text-base font-bold rounded-xl bg-blue-500 text-white shadow-sm active:scale-95 transition">=</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="clearAmountInput()"
+                class="py-2 text-xs font-bold rounded-xl bg-slate-100 text-slate-600 border border-slate-200 active:scale-95 transition">清除</button>
+            </div>
+            <p id="calcPreview" class="text-xs text-blue-600 mt-1.5 min-h-[16px]"></p>
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-500 mb-1">備註（選填）</label>
-            <input id="inputNote" type="text" placeholder="例如：全聯採買、加油、晚餐"
+            <input id="inputNote" type="text" placeholder="例如：全聯採買、交通、晚餐"
               class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 transition" />
           </div>
         </div>
@@ -484,9 +499,18 @@
       inputAmount.className = `w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2.5 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 ${ft.ring} transition`;
     }
 
+    document.querySelectorAll(".calc-op-btn").forEach(btn => {
+      btn.className = `calc-op-btn py-2 text-base font-bold rounded-xl ${ft.bgLight} ${ft.text} border ${ft.borderLight} active:scale-95 transition`;
+    });
+
+    const btnCalcEquals = document.getElementById("btnCalcEquals");
+    if (btnCalcEquals) {
+      btnCalcEquals.className = `py-2 text-base font-bold rounded-xl ${ft.bg} ${ft.onBgText} shadow-sm active:scale-95 transition`;
+    }
+
     const calcPreview = document.getElementById("calcPreview");
     if (calcPreview) {
-      calcPreview.className = `text-xs ${ft.text} mt-1 h-4`;
+      calcPreview.className = `text-xs ${ft.text} mt-1.5 min-h-[16px]`;
     }
 
     const btnAdd = document.getElementById("btnAddRecord");
@@ -569,12 +593,75 @@
   }
 
   function safeEvaluate(expr) {
-    const cleaned = String(expr).replace(/\s+/g, "");
+    const cleaned = String(expr)
+      .replace(/\s+/g, "")
+      .replace(/[×xX＊]/g, "*")
+      .replace(/[÷／]/g, "/")
+      .replace(/＋/g, "+")
+      .replace(/[－−]/g, "-");
     if (!cleaned || !/^[0-9+\-*/.()]+$/.test(cleaned)) return NaN;
     try {
       const val = Function('"use strict"; return (' + cleaned + ')')();
       return (typeof val === "number" && isFinite(val)) ? Math.round(val) : NaN;
     } catch { return NaN; }
+  }
+
+  function updateCalcPreview() {
+    const raw = document.getElementById("inputAmount").value.trim();
+    const preview = document.getElementById("calcPreview");
+    if (/[+\-*/×÷＋－−＊／]/.test(raw)) {
+      const res = safeEvaluate(raw);
+      if (isNaN(res)) {
+        preview.textContent = /[+\-*/×÷＋－−＊／]$/.test(raw) ? "請繼續輸入下一個數字..." : "算式格式不完整";
+      } else {
+        preview.textContent = `計算結果：$${res.toLocaleString()}`;
+      }
+    } else {
+      preview.textContent = "";
+    }
+  }
+
+  function appendCalcOp(op) {
+    const input = document.getElementById("inputAmount");
+    let val = input.value.trim();
+    if (!val) {
+      input.focus();
+      return showToast("請先輸入第一個數字");
+    }
+    if (/[+\-*/×÷＋－−＊／]$/.test(val)) {
+      val = val.slice(0, -1) + op;
+    } else {
+      val = val + op;
+    }
+    input.value = val;
+    updateCalcPreview();
+    input.focus();
+    try { input.setSelectionRange(val.length, val.length); } catch {}
+  }
+
+  function evaluateAmountNow() {
+    const input = document.getElementById("inputAmount");
+    const raw = input.value.trim();
+    if (!raw) {
+      input.focus();
+      return;
+    }
+    const res = safeEvaluate(raw);
+    if (isNaN(res)) {
+      showToast("算式尚未輸入完成");
+    } else {
+      input.value = String(res);
+      document.getElementById("calcPreview").textContent = "";
+    }
+    input.focus();
+    try { input.setSelectionRange(input.value.length, input.value.length); } catch {}
+  }
+
+  function clearAmountInput() {
+    const input = document.getElementById("inputAmount");
+    input.value = "";
+    document.getElementById("calcPreview").textContent = "";
+    input.focus();
   }
 
   function saveLocal() {
@@ -592,16 +679,7 @@
       renderAll();
     });
 
-    document.getElementById("inputAmount").addEventListener("input", (e) => {
-      const raw = e.target.value.trim();
-      const preview = document.getElementById("calcPreview");
-      if (/[+\-*/]/.test(raw)) {
-        const res = safeEvaluate(raw);
-        preview.textContent = isNaN(res) ? "算式格式不完整" : `計算結果：$${res.toLocaleString()}`;
-      } else {
-        preview.textContent = "";
-      }
-    });
+    document.getElementById("inputAmount").addEventListener("input", updateCalcPreview);
 
     document.getElementById("nameM1").value = settings.members[0];
     document.getElementById("nameM2").value = settings.members[1];
