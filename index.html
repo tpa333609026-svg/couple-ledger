@@ -70,7 +70,7 @@
 
         <div>
           <label id="categoryLabel" class="block text-xs font-medium text-slate-500 mb-1.5">支出分類</label>
-          <div id="categoryGrid" class="grid grid-cols-4 sm:grid-cols-7 gap-2"></div>
+          <div id="categoryGrid" class="grid grid-cols-4 sm:grid-cols-5 gap-2"></div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -359,10 +359,9 @@
   const EXPENSE_CATEGORIES = [
     "三餐", "其他食物", "快樂", "娛樂",
     "交通費", "修車", "日用品", "美容美髮",
-    "儲值", "醫藥費", "房貸", "信貸",
-    "保險", "稅", "電費", "水費",
-    "瓦斯費", "電話費", "網路費", "訂閱費用",
-    "其他"
+    "儲值", "醫藥費", "房信貸", "保險",
+    "稅", "電費", "水費", "瓦斯費",
+    "電話費", "網路費", "訂閱費用", "其他"
   ];
   const INCOME_CATEGORIES = [
     "薪資", "兼職", "紅包/禮金", "其他收入"
@@ -413,7 +412,7 @@
       return INCOME_CATEGORIES.includes(cat) ? cat : "其他收入";
     }
     if (EXPENSE_CATEGORIES.includes(cat)) return cat;
-    if (cat === "房租") return "房貸";
+    if (cat === "房租" || cat === "房貸" || cat === "信貸") return "房信貸";
     if (cat === "車錢" || cat === "加油") return "交通費";
     return "其他";
   }
@@ -745,7 +744,7 @@
 
     container.className = entryType === "income"
       ? "grid grid-cols-4 gap-2"
-      : "grid grid-cols-4 sm:grid-cols-7 gap-2";
+      : "grid grid-cols-4 sm:grid-cols-5 gap-2";
 
     container.innerHTML = list.map(cat => `
       <button type="button" onclick="selectCategory('${cat}')"
