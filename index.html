@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="錢ㄗ出去了" />
-  <title>錢ㄗ出去了</title>
+  <meta name="apple-mobile-web-app-title" content="ㄓㄗ聚寶盆" />
+  <title>ㄓㄗ聚寶盆</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body {
@@ -28,7 +28,7 @@
   <!-- 頂部列 -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 flex items-center justify-between">
     <div>
-      <h1 class="text-lg font-bold text-slate-900">錢ㄗ出去了</h1>
+      <h1 class="text-lg font-bold text-slate-900">ㄓㄗ聚寶盆</h1>
       <p id="syncStatusText" class="text-xs text-slate-500">本機儲存模式</p>
     </div>
     <div class="flex items-center gap-2">
@@ -1361,7 +1361,7 @@
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `錢ㄗ出去了_${currentMonth}.csv`;
+    a.download = `ㄓㄗ聚寶盆_${currentMonth}.csv`;
     a.click();
     showToast("已匯出 Excel (CSV)");
   }
